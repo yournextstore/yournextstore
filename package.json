@@ -13,7 +13,8 @@
     "test": "bun test",
     "format": "bun run biome format --write",
     "check": "bun run biome check && bun tsc --noEmit && bun test",
-    "audit": "bash scripts/audit.sh"
+    "audit": "bash scripts/audit.sh",
+    "deps": "bun update --interactive && (git diff --quiet -- package.json bun.lock || git commit -m 'chore: update deps' -- package.json bun.lock)"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.188",
