@@ -4,10 +4,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
+import { FollowSearchRedirect } from "@/components/search/follow-search-redirect";
 import { SearchPageInput, SearchPageInputFallback } from "@/components/search/search-page-input";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { buildSearchResultsJsonLd, JsonLdScript } from "@/lib/json-ld";
+import { searchRedirectHref } from "@/lib/search-redirect";
 import { ActiveFilters, FilterSidebar, MobileControls, SortSelect } from "./search-controls";
 import { type SearchFilters, searchFiltersFrom, toBrowseFilters } from "./search-filters";
 import { SearchPagination } from "./search-pagination";
@@ -40,11 +42,11 @@ async function getActiveCategories() {
 // Every filter of the search with how many results each value would leave (YNS-6090). Counts are disjunctive: with a
 // value picked, the others in its group still say what switching would show. Null rather than failing the page when
 // the filters cannot be read.
-async function getSearchFacets({ q, filters }: { q: string; filters: SearchFilters }) {
+async function getSearchFacets({ q, exact, filters }: { q: string; exact: boolean; filters: SearchFilters }) {
 	"use cache";
 	tagKinds("product", "category", "brand");
 	cacheLife("minutes");
-	return commerce.productFilters({ query: q, ...toBrowseFilters(filters) }).catch(() => null);
+	return commerce.productFilters({ query: q, exact, ...toBrowseFilters(filters) }).catch(() => null);
 }
 
 type SearchResult = Awaited<ReturnType<typeof searchProducts>>;
@@ -62,11 +64,14 @@ function productHref(match: { slug: string; id: string; variantId: string }, dat
 // same arguments is a cache hit, not another API request.
 async function searchProducts({
 	q,
+	exact,
 	page,
 	sort,
 	filters,
 }: {
 	q: string;
+	/** As typed: no typo correction and no relaxed match, for the "Search instead for" link. */
+	exact: boolean;
 	page?: string;
 	sort: ReturnType<typeof getSortFromParams>;
 	filters: SearchFilters;
@@ -77,6 +82,7 @@ async function searchProducts({
 	const currentPage = Math.max(1, Number(page) || 1);
 	return commerce.productBrowse({
 		query: q.trim(),
+		exact,
 		active: true,
 		limit: PRODUCTS_PER_PAGE,
 		offset: (currentPage - 1) * PRODUCTS_PER_PAGE,
@@ -87,11 +93,13 @@ async function searchProducts({
 
 async function SearchResults({
 	q,
+	exact,
 	page,
 	sort,
 	filters,
 }: {
 	q: string;
+	exact: boolean;
 	page?: string;
 	sort: ReturnType<typeof getSortFromParams>;
 	filters: SearchFilters;
@@ -101,7 +109,7 @@ async function SearchResults({
 	cacheLife("minutes");
 
 	const currentPage = Math.max(1, Number(page) || 1);
-	const result = await searchProducts({ q, page, sort, filters });
+	const result = await searchProducts({ q, exact, page, sort, filters });
 
 	const totalPages = Math.ceil(result.meta.count / PRODUCTS_PER_PAGE);
 
@@ -113,6 +121,8 @@ async function SearchResults({
 		"data-yns-results": result.meta.count,
 		"data-yns-page": currentPage,
 		"data-yns-sort": sort,
+		// How the platform found these results (typed, corrected, relaxed, a fallback, a rewrite rule), for the reports.
+		...(result.meta.resolution ? { "data-yns-resolution": result.meta.resolution } : {}),
 		...(Object.keys(filters).length
 			? {
 					"data-yns-filters": JSON.stringify(
@@ -133,10 +143,13 @@ async function SearchResults({
 				<p className="mt-6 max-w-md text-sm text-muted-foreground">
 					Try a shorter spelling, a broader term, or remove a filter.
 				</p>
+				{result.fallback ? <SearchFallback fallback={result.fallback} /> : null}
 			</div>
 		);
 	}
 
+	// The store's own heading for the topic this search is about, when it asks for one.
+	const topic = result.meta.topic?.showHeading ? result.meta.topic.name : null;
 	// Products found by meaning rather than by the query's words follow the others, under their own
 	// heading, on stores with search by meaning on.
 	const found = result.data.filter((product) => !product.related);
@@ -157,6 +170,11 @@ async function SearchResults({
 	return (
 		<div {...listMarks}>
 			{searchJsonLd}
+			{topic ? (
+				<h2 className="mb-8 text-2xl font-medium leading-tight tracking-tight text-foreground sm:mb-10 sm:text-3xl">
+					{topic}
+				</h2>
+			) : null}
 			{found.length > 0 ? grid(found, 0) : null}
 			{related.length > 0 ? (
 				<section className={found.length > 0 ? "mt-16 border-t border-border pt-10 sm:mt-20" : undefined}>
@@ -175,10 +193,70 @@ async function SearchResults({
 				currentPage={currentPage}
 				totalPages={totalPages}
 				query={q}
+				exact={exact}
 				sort={sort}
 				filters={filters}
 			/>
 		</div>
+	);
+}
+
+type Fallback = NonNullable<SearchResult["fallback"]>;
+
+const linkClass =
+	"border-b border-foreground/30 pb-0.5 text-foreground transition-colors hover:border-foreground";
+
+/** What a search that found nothing offers instead: popular products, and categories, brands and topics. */
+function SearchFallback({ fallback }: { fallback: Fallback }) {
+	const links = [
+		{
+			title: "Categories",
+			items: fallback.categories.map((c) => ({ key: c.id, href: `/category/${c.slug}`, label: c.name })),
+		},
+		{
+			title: "Brands",
+			items: fallback.brands.map((b) => ({
+				key: b.id,
+				href: `/products?brand=${encodeURIComponent(b.slug)}`,
+				label: b.name,
+			})),
+		},
+		{
+			title: "Popular topics",
+			items: fallback.topics.map((t) => ({
+				key: t.id,
+				href: `/search?q=${encodeURIComponent(t.query)}`,
+				label: t.name,
+			})),
+		},
+	].filter((group) => group.items.length > 0);
+	return (
+		<>
+			{links.map((group) => (
+				<div key={group.title} className="mt-12">
+					<p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{group.title}</p>
+					<ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-lg">
+						{group.items.map((item) => (
+							<li key={item.key}>
+								<Link href={item.href} className={linkClass}>
+									{item.label}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
+			{fallback.products.length > 0 ? (
+				<section className="mt-16 border-t border-border pt-10 sm:mt-20">
+					<p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Popular products</p>
+					<div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-8">
+						{fallback.products.map((product) => (
+							<ProductCard key={product.id} product={product} />
+						))}
+					</div>
+				</section>
+			) : null}
+		</>
 	);
 }
 
@@ -276,12 +354,20 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 	const page = single("page");
 	const sort = getSortFromParams(single("sort"));
 	const filters = searchFiltersFrom(params);
+	const exact = single("exact") === "1";
 	const [categories, result, facets] = await Promise.all([
 		getActiveCategories(),
-		query ? searchProducts({ q: query, page, sort, filters }) : Promise.resolve(null),
-		query ? getSearchFacets({ q: query, filters }) : Promise.resolve(null),
+		query ? searchProducts({ q: query, exact, page, sort, filters }) : Promise.resolve(null),
+		query ? getSearchFacets({ q: query, exact, filters }) : Promise.resolve(null),
 	]);
 	const totalCount = result?.meta.count ?? 0;
+	// A store's redirect rule for this query (YNS-4195) wins over the results, as typed, before any paging or filter.
+	const ruleRedirect =
+		result?.meta.redirect && !page && Object.keys(filters).length === 0 ? result.meta.redirect : null;
+	const redirectHref = ruleRedirect ? searchRedirectHref(ruleRedirect) : null;
+	if (redirectHref) {
+		return <FollowSearchRedirect href={redirectHref} query={query} results={totalCount} />;
+	}
 	// What the query names exactly (YNS-6089): a SKU or EAN opens its product; a brand or category gets a link.
 	const match = result?.meta.match ?? null;
 	if (match?.type === "product" && !page && Object.keys(filters).length === 0) {
@@ -294,6 +380,9 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 				? `/category/${match.slug}`
 				: null;
 	const correctedQuery = result?.meta.correctedQuery ?? null;
+	// Some words found nothing: the results are for the rest of them.
+	const relaxedQuery = result?.meta.relaxedQuery ?? null;
+	const exactHref = `/search?${new URLSearchParams({ q: query, exact: "1" })}`;
 
 	return query ? (
 		<>
@@ -304,9 +393,18 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 						<h1 className="mt-3 max-w-[14ch] text-4xl font-medium leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
 							{query}
 						</h1>
-						{correctedQuery ? (
+						{relaxedQuery ? (
 							<p className="mt-4 text-sm text-muted-foreground">
-								Showing results for <span className="text-foreground">{correctedQuery}</span>
+								Nothing matched every word. Showing results for{" "}
+								<span className="text-foreground">{relaxedQuery}</span>
+							</p>
+						) : correctedQuery ? (
+							<p className="mt-4 text-sm text-muted-foreground">
+								Showing results for <span className="text-foreground">{correctedQuery}</span>. Search instead
+								for{" "}
+								<Link href={exactHref} className={linkClass}>
+									{query}
+								</Link>
 							</p>
 						) : null}
 						{match && matchHref && match.type !== "product" ? (
@@ -349,7 +447,7 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 						/>
 					</div>
 				</aside>
-				<SearchResults q={query} page={page} sort={sort} filters={filters} />
+				<SearchResults q={query} exact={exact} page={page} sort={sort} filters={filters} />
 			</div>
 		</>
 	) : (

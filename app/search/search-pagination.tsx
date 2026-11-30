@@ -5,16 +5,19 @@ import { DEFAULT_SORT } from "./sort";
 
 function buildSearchUrl({
 	query,
+	exact,
 	page,
 	sort,
 	filters,
 }: {
 	query: string;
+	exact: boolean;
 	page: number;
 	sort?: string;
 	filters: SearchFilters;
 }) {
 	const params = new URLSearchParams({ q: query });
+	if (exact) params.set("exact", "1");
 	if (page > 1) params.set("page", String(page));
 	if (sort && sort !== DEFAULT_SORT) params.set("sort", sort);
 	for (const [key, value] of Object.entries(filters)) {
@@ -27,19 +30,22 @@ export function SearchPagination({
 	currentPage,
 	totalPages,
 	query,
+	exact = false,
 	sort,
 	filters,
 }: {
 	currentPage: number;
 	totalPages: number;
 	query: string;
+	exact?: boolean;
 	sort?: string;
 	filters: SearchFilters;
 }) {
 	if (totalPages <= 1) return null;
-	const prevHref = currentPage > 1 ? buildSearchUrl({ query, page: currentPage - 1, sort, filters }) : null;
+	const prevHref =
+		currentPage > 1 ? buildSearchUrl({ query, exact, page: currentPage - 1, sort, filters }) : null;
 	const nextHref =
-		currentPage < totalPages ? buildSearchUrl({ query, page: currentPage + 1, sort, filters }) : null;
+		currentPage < totalPages ? buildSearchUrl({ query, exact, page: currentPage + 1, sort, filters }) : null;
 
 	return (
 		<nav
