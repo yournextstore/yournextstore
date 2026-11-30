@@ -14,12 +14,13 @@ type Kind = Exclude<SuggestionOption["kind"], "seeAll">;
 
 /** Group titles: completions while typing, the most popular in an empty box. */
 const GROUP_TITLES: Record<Kind, { typed: string; empty: string }> = {
+	topic: { typed: "Topics", empty: "Topics" },
 	query: { typed: "Suggestions", empty: "Popular searches" },
 	category: { typed: "Categories", empty: "Categories" },
 	brand: { typed: "Brands", empty: "Brands" },
 	product: { typed: "Products", empty: "Popular products" },
 };
-const GROUP_ORDER: Kind[] = ["query", "category", "brand", "product"];
+const GROUP_ORDER: Kind[] = ["topic", "query", "category", "brand", "product"];
 
 /**
  * For the platform kit's search analytics: a product is an item, anything else a suggestion with
@@ -29,6 +30,8 @@ const optionMarks = (option: SuggestionOption) => {
 	switch (option.kind) {
 		case "product":
 			return { "data-yns-item": option.product.id, "data-yns-position": option.position };
+		case "topic":
+			return { "data-yns-suggestion": "query", "data-yns-value": option.topic.query };
 		case "query":
 			return { "data-yns-suggestion": "query", "data-yns-value": option.query };
 		case "category":
@@ -61,6 +64,8 @@ function ProductPrice({ product }: { product: SearchSuggestion }) {
 
 function OptionContent({ option, query }: { option: SuggestionOption; query: string }) {
 	switch (option.kind) {
+		case "topic":
+			return <span className="truncate text-base text-foreground">{option.topic.name}</span>;
 		case "query":
 			return (
 				<>
@@ -191,7 +196,12 @@ export function Suggestions({
 			{GROUP_ORDER.map((kind) => {
 				const group = options.filter((option) => option.kind === kind);
 				if (group.length === 0) return null;
-				const title = trimmed ? GROUP_TITLES[kind].typed : GROUP_TITLES[kind].empty;
+				const title =
+					kind === "product" && trimmed && suggestions.topicHeading
+						? suggestions.topicHeading
+						: trimmed
+							? GROUP_TITLES[kind].typed
+							: GROUP_TITLES[kind].empty;
 				return (
 					// biome-ignore lint/a11y/useSemanticElements: a group of options inside a listbox, not a form's fieldset
 					<div

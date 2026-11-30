@@ -14,6 +14,8 @@ export type SearchSuggestion = {
 
 export type SuggestedCategory = { id: string; name: string; slug: string; path: string[] };
 export type SuggestedBrand = { id: string; name: string; slug: string };
+/** A topic the store features in the empty box; picking it searches its `query`. */
+export type SuggestedTopic = { id: string; name: string; query: string };
 
 export type SearchSuggestions = {
 	products: SearchSuggestion[];
@@ -21,6 +23,9 @@ export type SearchSuggestions = {
 	queries: string[];
 	categories: SuggestedCategory[];
 	brands: SuggestedBrand[];
+	topics: SuggestedTopic[];
+	/** The store's heading for the topic the typed query is about, shown over its products. */
+	topicHeading: string | null;
 };
 
 const PRICE_FIELDS = (
@@ -74,11 +79,11 @@ const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []
  * The platform answers them at `/_public/suggest` on this domain (`proxy.ts` forwards `/_public/*`
  * with the store), without a key: a plain GET the browser and the CDN can keep. Never a Server
  * Action, which is a POST nothing caches. Not the results page either: `/search` reads
- * `productBrowse` on the server. A platform that predates queries, categories, brands or prices
- * leaves them out, and the box shows the products alone.
+ * `productBrowse` on the server. A platform that predates queries, categories, brands, prices or
+ * topics leaves them out, and the box shows the products alone.
  */
 export async function fetchSearchSuggestions(query: string): Promise<SearchSuggestions | null> {
-	const params = new URLSearchParams({ q: query, include: "queries,categories,brands,price" });
+	const params = new URLSearchParams({ q: query, include: "queries,categories,brands,price,topics" });
 	const [error, response] = await try_(fetch(`/_public/suggest?${params}`));
 	if (error || !response.ok) return null;
 	const [parseError, body] = await try_(response.json() as Promise<unknown>);
@@ -103,5 +108,13 @@ export async function fetchSearchSuggestions(query: string): Promise<SearchSugge
 			const brand = entityOf(entry);
 			return brand ? [{ id: brand.id, name: brand.name, slug: brand.slug }] : [];
 		}),
+		topics: listOf(body.topics).flatMap((entry) => {
+			if (!isRecord(entry)) return [];
+			const id = text(entry.id);
+			const name = text(entry.name);
+			const query = text(entry.query);
+			return id && name && query ? [{ id, name, query }] : [];
+		}),
+		topicHeading: isRecord(body.topic) && body.topic.showHeading === true ? text(body.topic.name) : null,
 	};
 }

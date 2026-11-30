@@ -18,7 +18,7 @@ afterEach(() => {
 
 const item = { id: "p1", name: "Classic Tee", slug: "classic-tee", image: null, summary: "Soft cotton" };
 
-test("asks the platform's keyless suggest endpoint with a GET, for queries, categories, brands and prices", async () => {
+test("asks the platform's keyless suggest endpoint with a GET, for queries, categories, brands, prices and topics", async () => {
 	answer(async () =>
 		Response.json({
 			items: [{ ...item, variants: [{ price: "1000", priceGross: "1230", junk: 1 }, { nope: true }] }],
@@ -29,6 +29,11 @@ test("asks the platform's keyless suggest endpoint with a GET, for queries, cate
 				{ name: "broken" },
 			],
 			brands: [{ id: "b1", name: "Teeco", slug: "teeco", image: null }],
+			topics: [
+				{ id: "t1", name: "Summer tees", query: "summer tee" },
+				{ id: "t2", name: "No query" },
+			],
+			topic: { id: "t1", name: "Summer tees", showHeading: true },
 		}),
 	);
 
@@ -42,8 +47,12 @@ test("asks the platform's keyless suggest endpoint with a GET, for queries, cate
 			{ id: "c2", name: "Old", slug: "old", path: ["old"] },
 		],
 		brands: [{ id: "b1", name: "Teeco", slug: "teeco" }],
+		topics: [{ id: "t1", name: "Summer tees", query: "summer tee" }],
+		topicHeading: "Summer tees",
 	});
-	expect(requested).toEqual(["/_public/suggest?q=tee+%26+co&include=queries%2Ccategories%2Cbrands%2Cprice"]);
+	expect(requested).toEqual([
+		"/_public/suggest?q=tee+%26+co&include=queries%2Ccategories%2Cbrands%2Cprice%2Ctopics",
+	]);
 });
 
 test("reads an older platform's answer: products only, without prices", async () => {
@@ -54,7 +63,16 @@ test("reads an older platform's answer: products only, without prices", async ()
 		queries: [],
 		categories: [],
 		brands: [],
+		topics: [],
+		topicHeading: null,
 	});
+});
+
+test("names no topic over the products when the store hides its heading", async () => {
+	answer(async () =>
+		Response.json({ items: [item], topic: { id: "t1", name: "Summer tees", showHeading: false } }),
+	);
+	expect((await fetchSearchSuggestions("tee"))?.topicHeading).toBeNull();
 });
 
 test("returns null, not empty suggestions, when they could not be fetched", async () => {

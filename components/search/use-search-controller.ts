@@ -9,13 +9,21 @@ import {
 	type SearchSuggestions,
 	type SuggestedBrand,
 	type SuggestedCategory,
+	type SuggestedTopic,
 } from "@/lib/search-suggest";
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY_LENGTH = 2;
 const SUGGESTION_CACHE_LIMIT = 32;
 
-const NO_SUGGESTIONS: SearchSuggestions = { products: [], queries: [], categories: [], brands: [] };
+const NO_SUGGESTIONS: SearchSuggestions = {
+	products: [],
+	queries: [],
+	categories: [],
+	brands: [],
+	topics: [],
+	topicHeading: null,
+};
 
 const suggestionCache = new Map<string, SearchSuggestions>();
 const pendingSuggestions = new Map<string, Promise<SearchSuggestions | null>>();
@@ -55,6 +63,7 @@ function prefetchEmptyBox() {
 
 /** One row of the suggestions, in the order the arrow keys move through them. */
 export type SuggestionOption =
+	| { kind: "topic"; key: string; topic: SuggestedTopic }
 	| { kind: "query"; key: string; query: string }
 	| { kind: "category"; key: string; category: SuggestedCategory }
 	| { kind: "brand"; key: string; brand: SuggestedBrand }
@@ -62,6 +71,7 @@ export type SuggestionOption =
 	| { kind: "seeAll"; key: string };
 
 const optionsOf = (suggestions: SearchSuggestions, seeAll: boolean): SuggestionOption[] => [
+	...suggestions.topics.map((topic) => ({ kind: "topic" as const, key: `topic-${topic.id}`, topic })),
 	// By place, not text: an element id cannot hold the query's spaces.
 	...suggestions.queries.map((query, index) => ({ kind: "query" as const, key: `query-${index}`, query })),
 	...suggestions.categories.map((category) => ({
@@ -97,6 +107,7 @@ export function useSearchController(initialQuery: string) {
 	const target = enoughChars ? trimmed : emptyBox && active ? "" : null;
 	const hasResults =
 		suggestions.products.length +
+			suggestions.topics.length +
 			suggestions.queries.length +
 			suggestions.categories.length +
 			suggestions.brands.length >
@@ -195,6 +206,8 @@ export function makeKeyHandler(
 /** Where a suggestion leads: a brand has no page of its own, so it is searched for. */
 export const suggestionHref = (option: SuggestionOption, query: string) => {
 	switch (option.kind) {
+		case "topic":
+			return `/search?q=${encodeURIComponent(option.topic.query)}`;
 		case "query":
 			return `/search?q=${encodeURIComponent(option.query)}`;
 		case "category":
