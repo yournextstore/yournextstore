@@ -58,7 +58,7 @@ Three rules keep it working:
 - Search and listing analytics read `data-yns-*` attributes, also with no calls. The list element
   carries `data-yns-list` (`search` on the results page, `autocomplete` on the suggestions, `category`
   on a category page) with `data-yns-query`, `data-yns-results` (the total, not the page),
-  `data-yns-page`, `data-yns-sort`, `data-yns-filters` (JSON: `{"brand":["acme"]}`) and, for a
+  `data-yns-resolution` (search and autocomplete: the API's `meta.resolution`, as-is), `data-yns-page`, `data-yns-sort`, `data-yns-filters` (JSON: `{"brand":["acme"]}`) and, for a
   category, `data-yns-list-key` (its id). Each product in it carries `data-yns-item` (product id)
   and `data-yns-position` (1-based across pages): `ProductCard` sets both from `listPosition`.
   Add-to-cart buttons carry `data-yns-add-to-cart` (product id) and `data-yns-variant`. The cart's
@@ -99,6 +99,8 @@ view never runs the proxy.
 - No manual `useMemo`/`useCallback`: the React Compiler memoizes components (`reactCompiler` in `next.config.ts`)
 - Show accepted payment methods with `PaymentMethods` from `components/payment-methods.tsx` (official marks from `commerce-kit/payment-icons`, keyed by Stripe payment method type, e.g. `blik`, `p24`, `apple_pay`). Never draw, type out or copy payment brand logos; render it from a Server Component
 - Search box suggestions come from the platform's keyless `GET /_public/suggest?q=…` (`fetchSearchSuggestions` in `lib/search-suggest.ts`), which the browser and the CDN cache. Never fetch them through a Server Action: an action is a POST that nothing caches, and Next runs one at a time per client. The `/search` results page is separate and reads `productBrowse` on the server
+- The `/search` page never shows a blank result. It shows what the API answers: `meta.correctedQuery` ("Showing results for", with a "Search instead for" link that adds `exact=1`), `meta.relaxedQuery` (some words found nothing), `meta.topic` (the store's heading over the results when `showHeading`), and `fallback` (popular products, categories, brands and topics) when nothing was found. Enter in the search box always goes to `/search?q=…`
+- A store's redirect rule comes back as `meta.redirect`. `/search` follows it with `FollowSearchRedirect` (`components/search/follow-search-redirect.tsx`), never a server `redirect()`: its list mark (`data-yns-resolution="redirected"`) is how the platform counts the redirect. Map the target with `searchRedirectHref` (`lib/search-redirect.ts`), which refuses anything off this site
 - Cart writes (add, bundle, quantity, discount code) go through the `app/api/cart/*` route handlers via `app/cart/cart-api.ts`, never a Server Action: setting the `yns_cart` cookie in an action makes Next re-render the whole current page before the action answers, and Next runs one action at a time per client. `cart-api.ts` queues the writes so they land in order. The drawer's Checkout link stays clickable during a write; a click waits for it, then leaves
 - Use functional array methods (`map`, `filter`, `reduce`), not loops
 - No `any` types; rely on type inference; minimal return type annotations
