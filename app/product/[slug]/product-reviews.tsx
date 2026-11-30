@@ -33,6 +33,15 @@ function ReviewSummary({ summary }: { summary: APIProductReviewsBrowseResult["su
 	);
 }
 
+/** The shop's answer to a review; read defensively because older platform versions don't send it. */
+function shopReply(review: object): { content: string; author: string } | null {
+	if (!("reply" in review) || !review.reply || typeof review.reply !== "object") return null;
+	const reply = review.reply;
+	if (!("content" in reply) || typeof reply.content !== "string") return null;
+	if (!("author" in reply) || typeof reply.author !== "string") return null;
+	return { content: reply.content, author: reply.author };
+}
+
 function ReviewCard({ review }: { review: APIProductReviewsBrowseResult["data"][number] }) {
 	return (
 		<div className="space-y-2 border-b border-border pb-6 last:border-0">
@@ -56,6 +65,18 @@ function ReviewCard({ review }: { review: APIProductReviewsBrowseResult["data"][
 				</time>
 			</div>
 			<p className="text-muted-foreground leading-relaxed">{review.content}</p>
+			<ReviewReply review={review} />
+		</div>
+	);
+}
+
+function ReviewReply({ review }: { review: object }) {
+	const reply = shopReply(review);
+	if (!reply) return null;
+	return (
+		<div className="ml-4 border-l-2 border-border pl-4">
+			<p className="text-sm font-medium">{reply.author}</p>
+			<p className="whitespace-pre-line text-sm text-muted-foreground leading-relaxed">{reply.content}</p>
 		</div>
 	);
 }
