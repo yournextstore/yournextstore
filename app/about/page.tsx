@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
+import { cacheUntil } from "@/lib/cache-life";
+import { tagKinds } from "@/lib/cache-tags";
 import { getStoreSeo, meGetCached } from "@/lib/commerce";
 import { JsonLdScript } from "@/lib/json-ld";
 
@@ -41,7 +42,8 @@ async function getStoreInfo() {
 
 export default async function AboutPage() {
 	"use cache";
-	cacheLife("hours");
+	tagKinds("store");
+	cacheUntil();
 
 	const { storeName, storeDescription, contactFormEnabled } = await getStoreInfo();
 

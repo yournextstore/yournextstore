@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
 import { Fragment } from "react";
@@ -14,6 +13,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { getFilterFacets, hasFacets } from "@/lib/facets";
@@ -74,9 +74,13 @@ export async function categoryMetadata(slugs: string[]): Promise<Metadata> {
 const getCategoryData = async (slug: string) => {
 	"use cache";
 	tagKinds("category", "product");
-	cacheLife("hours");
 	const [error, category] = await try_(commerce.categoryGet({ idOrSlug: slug }));
-	return error ? null : category;
+	if (error) {
+		cacheFallback();
+		return null;
+	}
+	cacheUntil();
+	return category;
 };
 
 /** Whether a category address leads nowhere: the check NotFoundGuard runs, while the view below renders nothing. */

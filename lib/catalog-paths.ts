@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { isHiddenFromSearch } from "@/lib/hidden-from-search";
@@ -54,7 +54,7 @@ const later = (date: string, other: string) => (Date.parse(other) > Date.parse(d
 export async function getAllProducts() {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
+	cacheUntil();
 	const products = await browseAll((page) => commerce.productBrowse({ active: true, ...page }), MAX_PRODUCTS);
 	return products.map((p) => ({
 		slug: p.slug,
@@ -67,7 +67,7 @@ export async function getAllProducts() {
 export async function getAllCollections() {
 	"use cache";
 	tagKinds("collection");
-	cacheLife("hours");
+	cacheUntil();
 	const collections = await browseAll((page) => commerce.collectionBrowse({ active: true, ...page }));
 	return collections.map((c) => ({ slug: c.slug, lastModified: c.updatedAt, hidden: isHiddenFromSearch(c) }));
 }
@@ -75,7 +75,7 @@ export async function getAllCollections() {
 export async function getAllCategories() {
 	"use cache";
 	tagKinds("category");
-	cacheLife("hours");
+	cacheUntil();
 	const categories = await browseAll((page) => commerce.categoriesBrowse({ active: true, ...page }));
 	const byId = new Map(categories.map((c) => [c.id, c] as const));
 	// Same path as the category canonical: ancestors from the root, at most 3 segments (app/category/[...slugs]).
@@ -95,7 +95,7 @@ export async function getAllCategories() {
 export async function getAllLegalPages() {
 	"use cache";
 	tagKinds("legal");
-	cacheLife("hours");
+	cacheUntil();
 	const result = await commerce.legalPageBrowse();
 	return result.data.map((p) => ({ path: p.href, updatedAt: p.updatedAt }));
 }
@@ -103,7 +103,7 @@ export async function getAllLegalPages() {
 export async function getAllPosts() {
 	"use cache";
 	tagKinds("post");
-	cacheLife("hours");
+	cacheUntil();
 	const posts = await browseAll((page) => commerce.postBrowse({ active: true, ...page }));
 	// A scheduled post is saved before it goes live, so its last change is the later of the two.
 	return posts.map((p) => ({

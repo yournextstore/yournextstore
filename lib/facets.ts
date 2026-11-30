@@ -1,4 +1,5 @@
-import { cacheLife } from "next/cache";
+import { try_ } from "safe-try";
+import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
@@ -13,13 +14,14 @@ const EMPTY_FACETS = {
 export async function getFilterFacets() {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 	// Filters are an enhancement — never let a facets failure take down the product list.
-	try {
-		return await commerce.productFilters();
-	} catch {
+	const [error, facets] = await try_(commerce.productFilters());
+	if (error) {
+		cacheFallback();
 		return EMPTY_FACETS;
 	}
+	cacheUntil();
+	return facets;
 }
 
 /** Whether a listing has anything to filter by; a category page hides the category facet itself. */

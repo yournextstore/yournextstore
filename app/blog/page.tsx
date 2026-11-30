@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { NotFoundGuard } from "@/components/not-found-guard";
 import {
@@ -10,6 +9,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce, getCanonicalUrl, getStoreSeo } from "@/lib/commerce";
 import { formatDate } from "@/lib/dates";
@@ -53,7 +53,7 @@ export default function BlogPage() {
 async function BlogPageContent() {
 	"use cache";
 	tagKinds("post");
-	cacheLife("hours");
+	cacheUntil();
 
 	// NotFoundGuard answers the 404; throwing here, above any boundary, would drop the header and footer.
 	if (!(await isStoreToolEnabled("blog"))) {

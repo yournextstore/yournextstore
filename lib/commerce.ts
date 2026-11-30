@@ -1,6 +1,6 @@
 import { Commerce } from "commerce-kit";
-import { cacheLife } from "next/cache";
 import { try_ } from "safe-try";
+import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { createRetryingFetch, withBuildMarker } from "@/lib/commerce-fetch";
 import { invariant } from "@/lib/invariant";
@@ -50,7 +50,7 @@ const client = Commerce({
 /**
  * A full catalogue page (100 products) is a multi-megabyte response, and during a build hundreds of prerenders fetch
  * at once; a body can arrive corrupted (`SyntaxError: Bad control character` while the API's own response is clean).
- * Callers turn an error into an empty list, which "use cache" then keeps in a static page for hours, so a browse
+ * Callers turn an error into an empty list, which "use cache" then keeps in a static page for a day, so a browse
  * read retries twice on a parse or network error first. `commerceFetch` retries a failed request; this also covers a
  * body that breaks off while the SDK reads it.
  */
@@ -82,7 +82,7 @@ export const commerce = Object.assign(client, {
 export const meGetCached = async (token?: string) => {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
+	cacheUntil();
 
 	const commerce = Commerce({ token, endpoint, fetch: commerceFetch });
 	return commerce.meGet();
@@ -93,9 +93,13 @@ export const meGetCached = async (token?: string) => {
 export const productGetCached = async (idOrSlug: string) => {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 	const [error, product] = await try_(commerce.productGet({ idOrSlug }));
-	return error ? null : product;
+	if (error) {
+		cacheFallback();
+		return null;
+	}
+	cacheUntil(nextChangeAtOf(product));
+	return product;
 };
 
 // Store name + description for page-level metadata. Same cache posture as the
@@ -103,12 +107,13 @@ export const productGetCached = async (idOrSlug: string) => {
 export async function getStoreSeo() {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
 
 	const [error, me] = await try_(meGetCached());
 	if (error) {
+		cacheFallback();
 		return { storeName: "Your Next Store", storeDescription: null };
 	}
+	cacheUntil();
 	return {
 		storeName: me.store.name || "Your Next Store",
 		storeDescription: me.store.settings?.storeDescription || null,

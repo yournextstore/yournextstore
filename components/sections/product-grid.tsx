@@ -4,9 +4,9 @@ import type {
 	APIProductsBrowseResult,
 } from "commerce-kit";
 import { ArrowRight } from "lucide-react";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
+import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
@@ -38,9 +38,9 @@ export async function ProductGrid({
 }: ProductGridProps) {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 
 	const displayProducts = products ?? (await commerce.productBrowse({ active: true, limit })).data;
+	cacheUntil(nextChangeAtOf(...displayProducts));
 
 	return (
 		<section id="products" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">

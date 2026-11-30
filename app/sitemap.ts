@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { cacheLife } from "next/cache";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import {
 	getAllCategories,
@@ -41,7 +41,7 @@ function newest(dates: string[]) {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	"use cache";
 	tagKinds("product", "collection", "category", "legal", "post");
-	cacheLife("hours");
+	cacheUntil();
 
 	const baseUrl = getCanonicalUrl();
 

@@ -1,5 +1,5 @@
-import { cacheLife } from "next/cache";
 import { try_ } from "safe-try";
+import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { CURRENCY, LOCALE } from "@/lib/constants";
@@ -14,12 +14,13 @@ import type { TaxBehavior } from "@/lib/pricing";
 export async function getStoreConfig() {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
 
 	const [error, me] = await try_(commerce.meGet());
 	if (error) {
+		cacheFallback();
 		return { currency: CURRENCY, locale: LOCALE, language: null, taxBehavior: "inclusive" as TaxBehavior };
 	}
+	cacheUntil();
 	// The storefront's default language is what shoppers read here: it formats prices and is
 	// reported to the platform on every cart and newsletter signup, so checkout, the account and
 	// every email speak it too. It only counts once the merchant has switched it on, the same rule the

@@ -2,13 +2,14 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { CookieSettingsLink } from "@/components/cookie-consent-banner";
 import { PaymentMethods } from "@/components/payment-methods";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce, meGetCached } from "@/lib/commerce";
 
 async function FooterBlogLink() {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
+	cacheUntil();
 
 	const me = await meGetCached().catch(() => null);
 	if (!me?.store.settings?.enabledTools?.blog) {
@@ -27,7 +28,7 @@ async function FooterBlogLink() {
 async function FooterContactLink() {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
+	cacheUntil();
 
 	const me = await meGetCached().catch(() => null);
 	if (!me?.store.settings?.enabledTools?.contactForm) {
@@ -46,7 +47,7 @@ async function FooterContactLink() {
 async function FooterCollections() {
 	"use cache";
 	tagKinds("collection");
-	cacheLife("hours");
+	cacheUntil();
 
 	const collections = await commerce.collectionBrowse({ active: true, limit: 5 });
 
@@ -76,7 +77,7 @@ async function FooterCollections() {
 async function FooterLegalPages() {
 	"use cache";
 	tagKinds("legal");
-	cacheLife("hours");
+	cacheUntil();
 
 	const pages = await commerce.legalPageBrowse();
 

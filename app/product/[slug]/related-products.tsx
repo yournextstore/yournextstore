@@ -1,5 +1,5 @@
-import { cacheLife } from "next/cache";
 import { ProductGrid } from "@/components/sections/product-grid";
+import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
@@ -8,8 +8,8 @@ import { commerce } from "@/lib/commerce";
 async function getRelatedProducts(productId: string) {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 	const { data } = await commerce.productRelated({ idOrSlug: productId, limit: 6 });
+	cacheUntil(nextChangeAtOf(...data));
 	return data;
 }
 

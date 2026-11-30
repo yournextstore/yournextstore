@@ -234,6 +234,38 @@ Per-visitor data loads in the browser instead, the way the cart and the consent
 banner do. `next build --debug-prerender` prints full stack traces. A page that must render per
 request drops the export line rather than working around the check.
 
+### How long cached data lives
+
+The platform tells this storefront when store data changes (`app/api/revalidate/route.ts`), so a
+cached read is rebuilt after a change, not on a timer. Every `"use cache"` function that reads the
+Store API does two things, and `app/cache-lifetimes.test.ts` fails when one is missing:
+
+- **Label it**: `tagKinds("product", …)` right after `"use cache"`, with the kinds of data it shows
+  (`lib/cache-tags.ts`). The signal names the kinds that changed.
+- **Give it its lifetime with `cacheUntil()`** (`lib/cache-life.ts`), never `cacheLife("hours")`. The
+  lifetime is a day: only the safety net for a lost signal.
+
+A sale that starts or ends at a set time sends no signal, because nobody edits anything at that
+moment. The Store API says when an answer changes next: `nextChangeAt` on a product, and
+`meta.nextChangeAt` on a product list. A read that shows prices passes it on once the answer is in,
+and lives until then:
+
+```tsx
+async function getListingPage(query: ListingQuery) {
+  "use cache";
+  tagKinds("product");
+  const result = await commerce.productBrowse({ active: true, ...query });
+  cacheUntil(nextChangeAtOf(result)); // the earliest change of any listed price, a day at most
+  return result;
+}
+```
+
+A cached function that wraps another one sets its own lifetime: Next ignores the inner one. So the
+page-level read (`getProductPageData`) calls `cacheUntil(nextChangeAtOf(product))` as well as
+`productGetCached`. A read that failed or found nothing calls `cacheFallback()` in that branch (an
+hour), so a page built while the API was down is not kept for a day. Search reads keep
+`cacheLife("minutes")`: no signal refreshes an answer per query.
+
 ## Performance & accessibility baseline
 
 The defaults below are load-bearing — every one of them came back as a Lighthouse finding on a live

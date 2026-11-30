@@ -1,6 +1,6 @@
 import type { APIProductGetByIdResult } from "commerce-kit";
-import { cacheLife } from "next/cache";
 import { ProductCard } from "@/components/product-card";
+import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
@@ -22,11 +22,11 @@ export async function BlogProductEmbed({
 }) {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 
 	const products = (await Promise.all(productIds.map((id) => commerce.productGet({ idOrSlug: id }))))
 		.filter((product): product is FullProduct => product !== null && product.status === "published")
 		.map((product) => featuredVariantOnly(product, variantIds[product.id]));
+	cacheUntil(nextChangeAtOf(...products));
 
 	if (products.length === 0) {
 		return null;

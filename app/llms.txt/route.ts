@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce, getCanonicalUrl, meGetCached } from "@/lib/commerce";
 import { richTextPlain, singleLine, truncateAtWord } from "@/lib/seo-text";
@@ -23,7 +23,7 @@ export async function GET() {
 async function getLlmsTxt() {
 	"use cache";
 	tagKinds("store", "collection", "legal", "post");
-	cacheLife("hours");
+	cacheUntil();
 
 	const baseUrl = getCanonicalUrl();
 	const me = await meGetCached();

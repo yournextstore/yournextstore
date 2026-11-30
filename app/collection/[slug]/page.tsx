@@ -1,6 +1,5 @@
 import type { APICollectionGetByIdResult, APIProductsBrowseResult } from "commerce-kit";
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { try_ } from "safe-try";
 import { NotFoundGuard } from "@/components/not-found-guard";
@@ -14,6 +13,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllCollections, slugParams } from "@/lib/catalog-paths";
 import { commerce, getStoreSeo } from "@/lib/commerce";
@@ -28,7 +28,7 @@ const COLLECTION_PRODUCTS_LIMIT = 100;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
 	"use cache";
 	tagKinds("store", "collection");
-	cacheLife("hours");
+	cacheUntil();
 	const { slug } = await params;
 	const collection = await getCollectionData(slug);
 
@@ -106,12 +106,12 @@ function CollectionHeader({ collection }: { collection: APICollectionGetByIdResu
 async function getCollectionProducts(collection: APICollectionGetByIdResult) {
 	"use cache";
 	tagKinds("collection", "product");
-	cacheLife("hours");
-	const { data } = await commerce.request<APIProductsBrowseResult>(
+	const products = await commerce.request<APIProductsBrowseResult>(
 		`/collections/${encodeURIComponent(collection.slug)}/products`,
 		{ query: { limit: COLLECTION_PRODUCTS_LIMIT } },
 	);
-	return data;
+	cacheUntil(nextChangeAtOf(products));
+	return products.data;
 }
 
 async function CollectionProducts({ collection }: { collection: APICollectionGetByIdResult }) {
@@ -135,9 +135,13 @@ export const generateStaticParams = () => slugParams(getAllCollections(), (colle
 const getCollectionData = async (slug: string) => {
 	"use cache";
 	tagKinds("collection");
-	cacheLife("hours");
 	const [error, collection] = await try_(commerce.collectionGet({ idOrSlug: slug }));
-	return error ? null : collection;
+	if (error) {
+		cacheFallback();
+		return null;
+	}
+	cacheUntil();
+	return collection;
 };
 
 // An address added after the build renders in full on its first request before anything is sent, so a missing one

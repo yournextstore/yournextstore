@@ -1,7 +1,7 @@
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { ListingPagination } from "@/components/listing-pagination";
 import { ProductCard } from "@/components/product-card";
+import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { FILTER_KEYS, type ProductListingParams } from "@/lib/listing-routes";
@@ -19,7 +19,6 @@ type ListingQuery = {
 export async function getListingPage({ filters, category, order }: ListingQuery) {
 	"use cache";
 	tagKinds("product");
-	cacheLife("hours");
 	const currentPage = Math.max(1, Number(filters.page) || 1);
 	const result = await commerce.productBrowse({
 		active: true,
@@ -33,6 +32,7 @@ export async function getListingPage({ filters, category, order }: ListingQuery)
 		priceMax: filters.priceMax ? Number(filters.priceMax) : undefined,
 		vts: filters.vts,
 	});
+	cacheUntil(nextChangeAtOf(result));
 	return { currentPage, result, totalPages: Math.ceil(result.meta.count / PRODUCTS_PER_PAGE) };
 }
 

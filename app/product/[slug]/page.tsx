@@ -1,6 +1,5 @@
 import { Star } from "lucide-react";
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { AddToCartButton } from "@/app/product/[slug]/add-to-cart-button";
 import { BundleBuilder } from "@/app/product/[slug]/bundle-builder";
@@ -19,6 +18,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllProducts, slugParams } from "@/lib/catalog-paths";
 import { commerce, meGetCached, productGetCached } from "@/lib/commerce";
@@ -46,7 +46,7 @@ function StarRow({ rating }: { rating: number }) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
 	"use cache";
 	tagKinds("store", "product");
-	cacheLife("hours");
+	cacheUntil();
 	const { slug } = await params;
 	const product = await productGetCached(slug);
 
@@ -99,7 +99,6 @@ export const generateStaticParams = () => slugParams(getAllProducts(), (product)
 const getProductPageData = async (slug: string) => {
 	"use cache";
 	tagKinds("store", "product", "review", "brand");
-	cacheLife("hours");
 
 	const me = await meGetCached().catch(() => null);
 	const reviewsEnabled = me?.store.settings?.enabledTools?.reviews ?? false;
@@ -115,6 +114,8 @@ const getProductPageData = async (slug: string) => {
 		? await commerce.brandGet({ idOrSlug: product.brandId }).catch(() => null)
 		: null;
 
+	// The page shows prices: it lives until the product's next scheduled change (a sale starting or ending).
+	cacheUntil(nextChangeAtOf(product));
 	return {
 		product,
 		reviews,

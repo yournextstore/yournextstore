@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { try_ } from "safe-try";
 import { NotFoundGuard } from "@/components/not-found-guard";
@@ -12,6 +11,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllPosts, slugParams } from "@/lib/catalog-paths";
 import { commerce, getCanonicalUrl } from "@/lib/commerce";
@@ -27,7 +27,7 @@ import { YNSMedia } from "@/lib/yns-media";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
 	"use cache";
 	tagKinds("post");
-	cacheLife("hours");
+	cacheUntil();
 	const { slug } = await params;
 	const post = await getBlogPostData(slug);
 
@@ -73,13 +73,18 @@ export const generateStaticParams = () => slugParams(getAllPosts(), (post) => po
 const getBlogPostData = async (slug: string) => {
 	"use cache";
 	tagKinds("post");
-	cacheLife("hours");
 
 	if (!(await isStoreToolEnabled("blog"))) {
+		cacheUntil();
 		return null;
 	}
 	const [error, post] = await try_(commerce.postGet({ idOrSlug: slug }));
-	return error ? null : post;
+	if (error) {
+		cacheFallback();
+		return null;
+	}
+	cacheUntil();
+	return post;
 };
 
 // An address added after the build renders in full on its first request before anything is sent, so a missing one

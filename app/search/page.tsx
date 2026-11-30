@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { FollowSearchRedirect } from "@/components/search/follow-search-redirect";
 import { SearchPageInput, SearchPageInputFallback } from "@/components/search/search-page-input";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { buildSearchResultsJsonLd, JsonLdScript } from "@/lib/json-ld";
@@ -34,7 +35,7 @@ export async function generateMetadata({
 async function getActiveCategories() {
 	"use cache";
 	tagKinds("category");
-	cacheLife("hours");
+	cacheUntil();
 	const { data } = await commerce.categoriesBrowse({ active: true, limit: 50 });
 	return data.filter((c) => !c.parentId).map((c) => ({ id: c.id, slug: c.slug, name: c.name }));
 }

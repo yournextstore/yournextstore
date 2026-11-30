@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { ContactForm } from "@/app/contact/contact-form";
 import { NotFoundGuard } from "@/components/not-found-guard";
+import { cacheUntil } from "@/lib/cache-life";
+import { tagKinds } from "@/lib/cache-tags";
 import { getStoreSeo } from "@/lib/commerce";
 import { JsonLdScript } from "@/lib/json-ld";
 import { isStoreToolEnabled } from "@/lib/store-tools";
@@ -47,7 +48,8 @@ export default function ContactPage() {
 
 async function ContactPageContent() {
 	"use cache";
-	cacheLife("hours");
+	tagKinds("store");
+	cacheUntil();
 
 	// NotFoundGuard answers the 404; throwing here, above any boundary, would drop the header and footer.
 	if (!(await isStoreToolEnabled("contactForm"))) {

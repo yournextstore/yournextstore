@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { try_ } from "safe-try";
 import { NotFoundGuard } from "@/components/not-found-guard";
+import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllLegalPages, slugParams } from "@/lib/catalog-paths";
 import { commerce, getStoreSeo } from "@/lib/commerce";
@@ -9,7 +9,7 @@ import { commerce, getStoreSeo } from "@/lib/commerce";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
 	"use cache";
 	tagKinds("store", "legal");
-	cacheLife("hours");
+	cacheUntil();
 	const { slug } = await params;
 	const page = await getLegalPage(slug);
 
@@ -41,9 +41,13 @@ export const generateStaticParams = () =>
 const getLegalPage = async (slug: string) => {
 	"use cache";
 	tagKinds("legal");
-	cacheLife("hours");
 	const [error, page] = await try_(commerce.legalPageGet(slug));
-	return error ? null : page;
+	if (error) {
+		cacheFallback();
+		return null;
+	}
+	cacheUntil();
+	return page;
 };
 
 // An address added after the build renders in full on its first request before anything is sent, so a missing one

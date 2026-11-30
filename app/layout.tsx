@@ -1,10 +1,10 @@
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import "@/app/globals.css";
 
 import { BotIdClient } from "botid/client";
 import { UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { Geist, Geist_Mono } from "next/font/google";
 import { getImageProps } from "next/image";
 import Link from "next/link";
@@ -43,7 +43,7 @@ const geistMono = Geist_Mono({
 async function getStoreMetadata(): Promise<Metadata> {
 	"use cache";
 	tagKinds("store");
-	cacheLife("hours");
+	cacheUntil();
 	const me = await meGetCached();
 	const storeName = me.store.name || "Your Next Store";
 	const storeDescription = me.store.settings?.storeDescription || "Your next e-commerce store";
@@ -118,7 +118,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function getNavLinks(): Promise<NavLink[]> {
 	"use cache";
 	tagKinds("store", "collection");
-	cacheLife("hours");
+	cacheUntil();
 	const [collections, me] = await Promise.all([
 		commerce.collectionBrowse({ active: true, limit: 5 }),
 		meGetCached().catch(() => null),
