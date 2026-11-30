@@ -1,12 +1,19 @@
 import { meGetCached } from "@/lib/commerce";
 import { cn } from "@/lib/utils";
 
+// A platform that predates the field sends none, and its stores keep the badge.
+function showsReferralBadge(store: object) {
+	return !("showReferralBadge" in store) || store.showReferralBadge !== false;
+}
+
 export async function ReferralBadge({ docked = false }: { docked?: boolean }) {
-	let subdomain = "store";
-	try {
-		const { store } = await meGetCached();
-		subdomain = store.subdomain;
-	} catch {}
+	const store = await meGetCached()
+		.then((me) => me.store)
+		.catch(() => null);
+	if (store && !showsReferralBadge(store)) {
+		return null;
+	}
+	const subdomain = store?.subdomain ?? "store";
 
 	const referralUrl = `https://yournextstore.com/?utm_source=yns-store&utm_medium=referral&utm_campaign=${subdomain}`;
 
