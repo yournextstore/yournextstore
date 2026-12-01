@@ -23,6 +23,8 @@ const NO_SUGGESTIONS: SearchSuggestions = {
 	brands: [],
 	topics: [],
 	topicHeading: null,
+	redirectName: null,
+	fallback: null,
 };
 
 const suggestionCache = new Map<string, SearchSuggestions>();
@@ -63,14 +65,24 @@ function prefetchEmptyBox() {
 
 /** One row of the suggestions, in the order the arrow keys move through them. */
 export type SuggestionOption =
+	| { kind: "redirect"; key: string; name: string }
 	| { kind: "topic"; key: string; topic: SuggestedTopic }
 	| { kind: "query"; key: string; query: string }
 	| { kind: "category"; key: string; category: SuggestedCategory }
 	| { kind: "brand"; key: string; brand: SuggestedBrand }
-	| { kind: "product"; key: string; product: SearchSuggestion; position: number }
+	/** `fallback`: offered because nothing matched, so not a result of the search. */
+	| { kind: "product"; key: string; product: SearchSuggestion; position: number; fallback: boolean }
 	| { kind: "seeAll"; key: string };
 
-const optionsOf = (suggestions: SearchSuggestions, seeAll: boolean): SuggestionOption[] => [
+const optionsOf = (
+	suggestions: SearchSuggestions,
+	seeAll: boolean,
+	fallback: boolean,
+): SuggestionOption[] => [
+	// A store's redirect rule for the typed query: its page first.
+	...(suggestions.redirectName
+		? [{ kind: "redirect" as const, key: "redirect", name: suggestions.redirectName }]
+		: []),
 	...suggestions.topics.map((topic) => ({ kind: "topic" as const, key: `topic-${topic.id}`, topic })),
 	// By place, not text: an element id cannot hold the query's spaces.
 	...suggestions.queries.map((query, index) => ({ kind: "query" as const, key: `query-${index}`, query })),
@@ -85,6 +97,7 @@ const optionsOf = (suggestions: SearchSuggestions, seeAll: boolean): SuggestionO
 		key: `product-${product.id}`,
 		product,
 		position: index + 1,
+		fallback,
 	})),
 	...(seeAll ? [{ kind: "seeAll" as const, key: "see-all" }] : []),
 ];
@@ -112,7 +125,11 @@ export function useSearchController(initialQuery: string) {
 			suggestions.categories.length +
 			suggestions.brands.length >
 		0;
-	const options = optionsOf(suggestions, enoughChars && hasResults);
+	// Nothing matched the typed query: the store's No results page instead, as the empty box shows it.
+	const fallback = enoughChars && !hasResults && !suggestions.redirectName ? suggestions.fallback : null;
+	const options = fallback
+		? optionsOf({ ...NO_SUGGESTIONS, ...fallback }, false, true)
+		: optionsOf(suggestions, enoughChars && hasResults, false);
 	const lastIndex = options.length - 1;
 	// The empty box opens only when there is something to show; a typed query always does.
 	const showPanel = enoughChars || (emptyBox && active && hasFetched && hasResults);
@@ -162,6 +179,7 @@ export function useSearchController(initialQuery: string) {
 		options,
 		hasFetched,
 		hasResults,
+		fallbackShown: fallback !== null,
 		highlight,
 		setHighlight,
 		isFetching,
@@ -206,6 +224,9 @@ export function makeKeyHandler(
 /** Where a suggestion leads: a brand has no page of its own, so it is searched for. */
 export const suggestionHref = (option: SuggestionOption, query: string) => {
 	switch (option.kind) {
+		// Through the results page, which follows the redirect and counts it.
+		case "redirect":
+			return `/search?q=${encodeURIComponent(query.trim())}`;
 		case "topic":
 			return `/search?q=${encodeURIComponent(option.topic.query)}`;
 		case "query":

@@ -26,7 +26,14 @@ export type SearchSuggestions = {
 	topics: SuggestedTopic[];
 	/** The store's heading for the topic the typed query is about, shown over its products. */
 	topicHeading: string | null;
+	/** The name of the page a store's redirect rule sends the typed query to. */
+	redirectName: string | null;
+	/** What to offer when the typed query found nothing: the store's No results page. */
+	fallback: SuggestionLists | null;
 };
+
+/** The lists a suggestion answer, or its fallback, holds. */
+export type SuggestionLists = Pick<SearchSuggestions, "products" | "categories" | "brands" | "topics">;
 
 const PRICE_FIELDS = (
 	["price", "originalPrice", "calculatedPrice", "prePromotionPrice", "omnibusPrice"] as const
@@ -72,6 +79,34 @@ const entityOf = (value: unknown) => {
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+const listsOf = (body: Record<string, unknown>): SuggestionLists => ({
+	products: listOf(body.items ?? body.products).flatMap(productOf),
+	categories: listOf(body.categories).flatMap((entry) => {
+		const category = entityOf(entry);
+		if (!category) return [];
+		const path = listOf(category.path).filter((slug): slug is string => typeof slug === "string");
+		return [
+			{
+				id: category.id,
+				name: category.name,
+				slug: category.slug,
+				path: path.length ? path : [category.slug],
+			},
+		];
+	}),
+	brands: listOf(body.brands).flatMap((entry) => {
+		const brand = entityOf(entry);
+		return brand ? [{ id: brand.id, name: brand.name, slug: brand.slug }] : [];
+	}),
+	topics: listOf(body.topics).flatMap((entry) => {
+		if (!isRecord(entry)) return [];
+		const id = text(entry.id);
+		const name = text(entry.name);
+		const query = text(entry.query);
+		return id && name && query ? [{ id, name, query }] : [];
+	}),
+});
+
 /**
  * The search box's suggestions for `query` (an empty query: what to show before typing), or `null`
  * when they could not be fetched.
@@ -79,42 +114,23 @@ const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []
  * The platform answers them at `/_public/suggest` on this domain (`proxy.ts` forwards `/_public/*`
  * with the store), without a key: a plain GET the browser and the CDN can keep. Never a Server
  * Action, which is a POST nothing caches. Not the results page either: `/search` reads
- * `productBrowse` on the server. A platform that predates queries, categories, brands, prices or
- * topics leaves them out, and the box shows the products alone.
+ * `productBrowse` on the server. A platform that predates queries, categories, brands, prices,
+ * topics, the redirect's name or the fallback leaves them out, and the box shows the products alone.
  */
 export async function fetchSearchSuggestions(query: string): Promise<SearchSuggestions | null> {
-	const params = new URLSearchParams({ q: query, include: "queries,categories,brands,price,topics" });
+	const params = new URLSearchParams({
+		q: query,
+		include: "queries,categories,brands,price,topics,fallback",
+	});
 	const [error, response] = await try_(fetch(`/_public/suggest?${params}`));
 	if (error || !response.ok) return null;
 	const [parseError, body] = await try_(response.json() as Promise<unknown>);
 	if (parseError || !isRecord(body) || !Array.isArray(body.items)) return null;
 	return {
-		products: body.items.flatMap(productOf),
+		...listsOf(body),
 		queries: listOf(body.queries).flatMap((entry) => (typeof entry === "string" && entry ? [entry] : [])),
-		categories: listOf(body.categories).flatMap((entry) => {
-			const category = entityOf(entry);
-			if (!category) return [];
-			const path = listOf(category.path).filter((slug): slug is string => typeof slug === "string");
-			return [
-				{
-					id: category.id,
-					name: category.name,
-					slug: category.slug,
-					path: path.length ? path : [category.slug],
-				},
-			];
-		}),
-		brands: listOf(body.brands).flatMap((entry) => {
-			const brand = entityOf(entry);
-			return brand ? [{ id: brand.id, name: brand.name, slug: brand.slug }] : [];
-		}),
-		topics: listOf(body.topics).flatMap((entry) => {
-			if (!isRecord(entry)) return [];
-			const id = text(entry.id);
-			const name = text(entry.name);
-			const query = text(entry.query);
-			return id && name && query ? [{ id, name, query }] : [];
-		}),
 		topicHeading: isRecord(body.topic) && body.topic.showHeading === true ? text(body.topic.name) : null,
+		redirectName: isRecord(body.redirect) ? text(body.redirect.name) : null,
+		fallback: isRecord(body.fallback) ? listsOf(body.fallback) : null,
 	};
 }

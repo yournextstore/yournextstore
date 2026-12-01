@@ -10,7 +10,7 @@ import { listingPrice } from "@/lib/pricing";
 import type { SearchSuggestion } from "@/lib/search-suggest";
 import { YNSMedia } from "@/lib/yns-media";
 
-type Kind = Exclude<SuggestionOption["kind"], "seeAll">;
+type Kind = Exclude<SuggestionOption["kind"], "seeAll" | "redirect">;
 
 /** Group titles: completions while typing, the most popular in an empty box. */
 const GROUP_TITLES: Record<Kind, { typed: string; empty: string }> = {
@@ -29,7 +29,11 @@ const GROUP_ORDER: Kind[] = ["topic", "query", "category", "brand", "product"];
 const optionMarks = (option: SuggestionOption) => {
 	switch (option.kind) {
 		case "product":
-			return { "data-yns-item": option.product.id, "data-yns-position": option.position };
+			return option.fallback
+				? {}
+				: { "data-yns-item": option.product.id, "data-yns-position": option.position };
+		case "redirect":
+			return {};
 		case "topic":
 			return { "data-yns-suggestion": "query", "data-yns-value": option.topic.query };
 		case "query":
@@ -64,6 +68,12 @@ function ProductPrice({ product }: { product: SearchSuggestion }) {
 
 function OptionContent({ option, query }: { option: SuggestionOption; query: string }) {
 	switch (option.kind) {
+		case "redirect":
+			return (
+				<span className="truncate text-base text-foreground">
+					Go to <span className="font-medium">{option.name}</span>
+				</span>
+			);
 		case "topic":
 			return <span className="truncate text-base text-foreground">{option.topic.name}</span>;
 		case "query":
@@ -137,9 +147,20 @@ export function Suggestions({
 	c: Controller;
 	onPick: (option: SuggestionOption) => void;
 }) {
-	const { options, hasFetched, hasResults, highlight, setHighlight, isFetching, trimmed, suggestions } = c;
+	const {
+		options,
+		hasFetched,
+		hasResults,
+		fallbackShown,
+		highlight,
+		setHighlight,
+		isFetching,
+		trimmed,
+		suggestions,
+	} = c;
 	const showSkeleton = open && !hasFetched && isFetching;
-	const showEmpty = open && hasFetched && !isFetching && !hasResults && trimmed !== "";
+	const showEmpty =
+		open && hasFetched && !isFetching && !hasResults && trimmed !== "" && !suggestions.redirectName;
 	// For the platform kit's search analytics: marked only once the answer for this query is on screen, so a
 	// half-typed query or a stale list is never recorded as a search. The empty box is no search.
 	const listMarks =
@@ -193,13 +214,37 @@ export function Suggestions({
 					))
 				: null}
 
+			{options
+				.filter((option) => option.kind === "redirect")
+				.map((option) =>
+					optionButton(
+						option,
+						<>
+							<OptionContent option={option} query={trimmed} />
+							<span aria-hidden className="ms-auto text-foreground">
+								→
+							</span>
+						</>,
+						"justify-between border-b border-border py-3",
+					),
+				)}
+
+			{showEmpty ? (
+				<div className="flex flex-col gap-2 border-b border-border py-6">
+					<span className="text-base font-medium text-foreground">Nothing for &ldquo;{trimmed}&rdquo;</span>
+					<span className="text-xs text-muted-foreground">
+						{fallbackShown ? "Maybe one of these:" : "Try a shorter or different word."}
+					</span>
+				</div>
+			) : null}
+
 			{GROUP_ORDER.map((kind) => {
 				const group = options.filter((option) => option.kind === kind);
 				if (group.length === 0) return null;
 				const title =
-					kind === "product" && trimmed && suggestions.topicHeading
+					kind === "product" && trimmed && suggestions.topicHeading && !fallbackShown
 						? suggestions.topicHeading
-						: trimmed
+						: trimmed && !fallbackShown
 							? GROUP_TITLES[kind].typed
 							: GROUP_TITLES[kind].empty;
 				return (
@@ -226,13 +271,6 @@ export function Suggestions({
 					</div>
 				);
 			})}
-
-			{showEmpty ? (
-				<div className="flex flex-col gap-2 border-b border-border py-6">
-					<span className="text-base font-medium text-foreground">Nothing for &ldquo;{trimmed}&rdquo;</span>
-					<span className="text-xs text-muted-foreground">Try a shorter or different word.</span>
-				</div>
-			) : null}
 
 			{options
 				.filter((option) => option.kind === "seeAll")

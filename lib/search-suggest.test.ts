@@ -49,9 +49,11 @@ test("asks the platform's keyless suggest endpoint with a GET, for queries, cate
 		brands: [{ id: "b1", name: "Teeco", slug: "teeco" }],
 		topics: [{ id: "t1", name: "Summer tees", query: "summer tee" }],
 		topicHeading: "Summer tees",
+		redirectName: null,
+		fallback: null,
 	});
 	expect(requested).toEqual([
-		"/_public/suggest?q=tee+%26+co&include=queries%2Ccategories%2Cbrands%2Cprice%2Ctopics",
+		"/_public/suggest?q=tee+%26+co&include=queries%2Ccategories%2Cbrands%2Cprice%2Ctopics%2Cfallback",
 	]);
 });
 
@@ -65,6 +67,31 @@ test("reads an older platform's answer: products only, without prices", async ()
 		brands: [],
 		topics: [],
 		topicHeading: null,
+		redirectName: null,
+		fallback: null,
+	});
+});
+
+test("reads where a redirect goes, and what to offer when nothing matched", async () => {
+	answer(async () =>
+		Response.json({
+			items: [],
+			redirect: { type: "path", path: "/contact", name: "Contact" },
+			fallback: {
+				products: [{ ...item, variants: [{ price: "1000" }] }],
+				categories: [{ id: "c1", name: "Tees", slug: "tees", image: null }],
+				brands: [],
+				topics: [{ id: "t1", name: "Summer", query: "summer" }],
+			},
+		}),
+	);
+	const suggestions = await fetchSearchSuggestions("kontakt");
+	expect(suggestions?.redirectName).toBe("Contact");
+	expect(suggestions?.fallback).toEqual({
+		products: [{ ...item, variants: [{ price: "1000" }] }],
+		categories: [{ id: "c1", name: "Tees", slug: "tees", path: ["tees"] }],
+		brands: [],
+		topics: [{ id: "t1", name: "Summer", query: "summer" }],
 	});
 });
 
