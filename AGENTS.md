@@ -180,8 +180,8 @@ Every page a shopper can land on renders without a skeleton or spinner. Four rul
   added after the build renders in full on its first request before anything is sent (and is
   cached from then on), so a missing one answers 404 with the not-found page inside the layout. The
   export also makes `next build` fail on any request-time read on those routes, so the category
-  page has no `SearchParamsProbe`: a client-side visit to a filtered or paged category URL still
-  reaches the server and its `/category-filtered` rewrite. Check with
+  page has no `SearchParamsProbe`, and its filter and page controls load the document instead
+  (`lib/listing-navigation.ts`). Check with
   `curl -s -o /dev/null -w '%{http_code}' <store>/product/does-not-exist` (must print `404`).
 - **No `<Suspense>` around cached data.** A `"use cache"` component inside a boundary still ships its
   fallback first and its content later in the same HTML (a late segment swapped in by `$RC`), so
@@ -213,8 +213,9 @@ Every page a shopper can land on renders without a skeleton or spinner. Four rul
   render per request. The public URL never changes, and tracking parameters (`utm_*`, `gclid`) keep
   the static view. `proxy.ts` is platform-managed, which is why this lives in the config. `/products`
   keeps a `SearchParamsProbe` so the client router asks the server for a new query instead of
-  reusing the static view; the category page can't (it is `ensureStatic = "navigation"`, see
-  above), and a filtered or paged category URL reaches the server without it.
+  reusing the static view. The category page can't (it is `ensureStatic = "navigation"`, see
+  above): the client router would show its default view for any query, so its filters and pages
+  load the document (`navigateListing`, `reloadDocument` on the pagination links).
 
 Pages that only make sense per request (search, the `…-filtered` listings, an order's thank-you
 page) export `instant = false` and render in full per request: a navigation keeps the current page

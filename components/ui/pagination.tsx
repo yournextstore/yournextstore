@@ -36,16 +36,24 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 
 type PaginationLinkProps = {
   isActive?: boolean
+  /** A full document load, for a static listing the client router would otherwise reuse (lib/listing-navigation.ts). */
+  reloadDocument?: boolean
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<typeof Link>
+  Omit<React.ComponentProps<typeof Link>, "href"> & { href: string }
 
 // next/link, not <a>: a page change is a soft navigation, not a full document load.
 function PaginationLink({
   className,
   isActive,
   size = "icon",
+  reloadDocument = false,
   ...props
 }: PaginationLinkProps) {
+  const linkProps = {
+    "aria-current": isActive ? ("page" as const) : undefined,
+    "data-slot": "pagination-link",
+    "data-active": isActive,
+  }
   return (
     <Button
       variant={isActive ? "outline" : "ghost"}
@@ -53,12 +61,13 @@ function PaginationLink({
       className={cn(className)}
       nativeButton={false}
       render={
-        <Link
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
+        reloadDocument ? (
+          <a {...linkProps} href={props.href} aria-label={props["aria-label"]}>
+            {props.children}
+          </a>
+        ) : (
+          <Link {...linkProps} {...props} />
+        )
       }
     />
   )

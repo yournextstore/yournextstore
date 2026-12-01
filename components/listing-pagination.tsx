@@ -38,11 +38,13 @@ export function ListingPagination({
 	currentPage,
 	totalPages,
 	filters = {},
+	reloadDocument = false,
 }: {
 	basePath: string;
 	currentPage: number;
 	totalPages: number;
 	filters?: Record<string, string | undefined>;
+	reloadDocument?: boolean;
 }) {
 	if (totalPages <= 1) return null;
 
@@ -53,7 +55,10 @@ export function ListingPagination({
 			<PaginationContent>
 				{currentPage > 1 && (
 					<PaginationItem>
-						<PaginationPrevious href={buildUrl(basePath, currentPage - 1, filters)} />
+						<PaginationPrevious
+							href={buildUrl(basePath, currentPage - 1, filters)}
+							reloadDocument={reloadDocument}
+						/>
 					</PaginationItem>
 				)}
 				{pageNumbers.map((page, index) =>
@@ -63,7 +68,11 @@ export function ListingPagination({
 						</PaginationItem>
 					) : (
 						<PaginationItem key={page}>
-							<PaginationLink href={buildUrl(basePath, page, filters)} isActive={page === currentPage}>
+							<PaginationLink
+								href={buildUrl(basePath, page, filters)}
+								isActive={page === currentPage}
+								reloadDocument={reloadDocument}
+							>
 								{page}
 							</PaginationLink>
 						</PaginationItem>
@@ -71,7 +80,10 @@ export function ListingPagination({
 				)}
 				{currentPage < totalPages && (
 					<PaginationItem>
-						<PaginationNext href={buildUrl(basePath, currentPage + 1, filters)} />
+						<PaginationNext
+							href={buildUrl(basePath, currentPage + 1, filters)}
+							reloadDocument={reloadDocument}
+						/>
 					</PaginationItem>
 				)}
 			</PaginationContent>
