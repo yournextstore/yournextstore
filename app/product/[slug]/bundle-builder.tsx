@@ -10,6 +10,7 @@ import { useCart } from "@/app/cart/cart-context";
 import { useStoreConfig } from "@/components/store-config-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { swatchName, swatchStyle } from "@/lib/color-swatch";
 import { formatMoney } from "@/lib/money";
 import { displayAmount, displayPrice, type TaxBehavior } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
@@ -203,8 +204,8 @@ export function BundleBuilder({
 								// card label; a color option also renders a swatch dot. Guard against an
 								// older API deployment that doesn't send `options` yet (version skew).
 								const options = item.variant.options ?? [];
-								const optionText = options.map((o) => o.value).join(" / ");
-								const swatchColor = options.find((o) => o.colorValue)?.colorValue ?? null;
+								const optionText = options.map((o) => swatchName(o)).join(" / ");
+								const swatch = options.find((o) => o.colorValue || o.image) ?? null;
 								const label = isSwatchGroup && optionText ? optionText : item.variant.productName;
 
 								return (
@@ -244,11 +245,11 @@ export function BundleBuilder({
 												) : null}
 											</div>
 											<span className="flex items-center gap-1.5 font-medium text-sm">
-												{swatchColor && (
+												{swatch && (
 													<span
 														aria-hidden
 														className="inline-block size-3 shrink-0 rounded-full border border-border"
-														style={{ backgroundColor: swatchColor }}
+														style={swatchStyle(swatch)}
 													/>
 												)}
 												<span className="line-clamp-2">{label}</span>

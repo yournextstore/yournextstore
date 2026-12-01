@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { isLightSwatch, swatchName, swatchStyle } from "@/lib/color-swatch";
 import { setUrlQuery, useVariantQuery, variantHash } from "@/lib/url-query";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +10,8 @@ type VariantValue = {
 	id: string;
 	value: string;
 	colorValue: string | null;
+	image?: string | null;
+	alt?: string | null;
 	variantType: {
 		id: string;
 		type: "string" | "color";
@@ -29,6 +32,8 @@ type VariantOption = {
 	id: string;
 	value: string;
 	colorValue: string | null;
+	image: string | null;
+	alt: string | null;
 };
 
 type VariantGroup = {
@@ -71,6 +76,8 @@ function processVariants(variants: Variant[]) {
 					id: variantValue.id,
 					value: variantValue.value,
 					colorValue: variantValue.colorValue,
+					image: variantValue.image ?? null,
+					alt: variantValue.alt ?? null,
 				});
 			}
 
@@ -157,16 +164,13 @@ export function VariantSelector({ variants }: VariantSelectorProps) {
 								<div className="mb-3 flex items-center justify-between">
 									<legend className="text-sm font-medium">{group.label}</legend>
 									{selectedOption && (
-										<span className="text-sm text-muted-foreground">{selectedOption.value}</span>
+										<span className="text-sm text-muted-foreground">{swatchName(selectedOption)}</span>
 									)}
 								</div>
 								<div className="flex gap-3">
 									{group.options.map((option) => {
 										const isSelected = selectedOptions[group.label] === option.id;
-										const isLightColor =
-											option.colorValue?.toUpperCase() === "#FFFFFF" ||
-											option.colorValue?.toUpperCase() === "#FFFFF0" ||
-											option.colorValue?.toUpperCase() === "#FFF";
+										const isLightColor = isLightSwatch(option);
 
 										return (
 											<button
@@ -179,9 +183,9 @@ export function VariantSelector({ variants }: VariantSelectorProps) {
 														? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
 														: "hover:ring-2 hover:ring-muted-foreground hover:ring-offset-2 hover:ring-offset-background",
 												)}
-												style={{ backgroundColor: option.colorValue ?? "#fff" }}
-												aria-label={option.value}
-												title={option.value}
+												style={swatchStyle(option)}
+												aria-label={swatchName(option)}
+												title={swatchName(option)}
 											>
 												{isLightColor && (
 													<span className="absolute inset-0 rounded-full border border-border" />
