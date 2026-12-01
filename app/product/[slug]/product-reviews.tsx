@@ -1,6 +1,8 @@
 import type { APIProductReviewsBrowseResult } from "commerce-kit";
 import { BadgeCheck, Star } from "lucide-react";
+import Image from "next/image";
 import { WriteReview } from "@/app/product/[slug]/review-form";
+import { ReviewVotes } from "@/app/product/[slug]/review-votes";
 
 function StarRating({ rating, size = "sm" }: { rating: number; size?: "sm" | "lg" }) {
 	const sizeClass = size === "lg" ? "h-5 w-5" : "h-4 w-4";
@@ -42,7 +44,36 @@ function shopReply(review: object): { content: string; author: string } | null {
 	return { content: reply.content, author: reply.author };
 }
 
+/** Photos, what was bought and votes; read defensively because older platform versions don't send them. */
+function reviewExtras(review: object) {
+	const photos =
+		"photos" in review && Array.isArray(review.photos)
+			? review.photos.filter((photo): photo is string => typeof photo === "string")
+			: [];
+	const variant =
+		"variant" in review &&
+		review.variant &&
+		typeof review.variant === "object" &&
+		"options" in review.variant &&
+		Array.isArray(review.variant.options)
+			? review.variant.options
+					.flatMap((option: unknown) =>
+						option && typeof option === "object" && "value" in option && typeof option.value === "string"
+							? [option.value]
+							: [],
+					)
+					.join(" / ")
+			: "";
+	const helpfulCount =
+		"helpfulCount" in review && typeof review.helpfulCount === "number" ? review.helpfulCount : null;
+	const unhelpfulCount =
+		"unhelpfulCount" in review && typeof review.unhelpfulCount === "number" ? review.unhelpfulCount : null;
+	const votes = helpfulCount !== null && unhelpfulCount !== null ? { helpfulCount, unhelpfulCount } : null;
+	return { photos, variant, votes };
+}
+
 function ReviewCard({ review }: { review: APIProductReviewsBrowseResult["data"][number] }) {
+	const { photos, variant, votes } = reviewExtras(review);
 	return (
 		<div className="space-y-2 border-b border-border pb-6 last:border-0">
 			<div className="flex items-center justify-between">
@@ -64,7 +95,24 @@ function ReviewCard({ review }: { review: APIProductReviewsBrowseResult["data"][
 					})}
 				</time>
 			</div>
+			{variant && <p className="text-sm text-muted-foreground">{variant}</p>}
 			<p className="text-muted-foreground leading-relaxed">{review.content}</p>
+			{photos.length > 0 && (
+				<div className="flex flex-wrap gap-2">
+					{photos.map((photo, index) => (
+						<a key={photo} href={photo} target="_blank" rel="noreferrer">
+							<Image
+								src={photo}
+								alt={`Photo ${index + 1} from ${review.author}`}
+								width={96}
+								height={96}
+								className="size-20 rounded-md object-cover sm:size-24"
+							/>
+						</a>
+					))}
+				</div>
+			)}
+			{votes && <ReviewVotes reviewId={review.id} counts={votes} />}
 			<ReviewReply review={review} />
 		</div>
 	);
