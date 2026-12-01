@@ -1,7 +1,7 @@
 import { Commerce } from "commerce-kit";
 import { try_ } from "safe-try";
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
-import { tagKinds } from "@/lib/cache-tags";
+import { tagKinds, tagProduct } from "@/lib/cache-tags";
 import { createRetryingFetch, withBuildMarker } from "@/lib/commerce-fetch";
 import { invariant } from "@/lib/invariant";
 
@@ -94,10 +94,11 @@ export const productGetCached = async (idOrSlug: string) => {
 	"use cache";
 	tagKinds("product");
 	const [error, product] = await try_(commerce.productGet({ idOrSlug }));
-	if (error) {
+	if (error || !product) {
 		cacheFallback();
 		return null;
 	}
+	tagProduct(product.id);
 	cacheUntil(nextChangeAtOf(product));
 	return product;
 };

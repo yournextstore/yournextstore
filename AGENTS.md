@@ -246,6 +246,12 @@ Store API does two things, and `app/cache-lifetimes.test.ts` fails when one is m
 - **Give it its lifetime with `cacheUntil()`** (`lib/cache-life.ts`), never `cacheLife("hours")`. The
   lifetime is a day: only the safety net for a lost signal.
 
+Stock moves on every order, so a signal about stock names its products and marks only their own
+pages stale. The read behind a product's page (`productGetCached`) carries that product's label
+too: `tagProduct(product.id)`, once the product is known. Label a read with `tagProduct` only when
+it is about one product. A product list shows whether a product can be bought and its price,
+never how many are left: a sell-out or a price change arrives as the whole `product` kind.
+
 A sale that starts or ends at a set time sends no signal, because nobody edits anything at that
 moment. The Store API says when an answer changes next: `nextChangeAt` on a product, and
 `meta.nextChangeAt` on a product list. A read that shows prices passes it on once the answer is in,
