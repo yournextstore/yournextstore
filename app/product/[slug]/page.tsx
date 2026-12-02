@@ -2,6 +2,7 @@ import { Star } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AddToCartButton } from "@/app/product/[slug]/add-to-cart-button";
+import { browserVariants } from "@/app/product/[slug]/browser-variants";
 import { BundleBuilder } from "@/app/product/[slug]/bundle-builder";
 import { MediaGallery } from "@/app/product/[slug]/media-gallery";
 import { ProductFeatures } from "@/app/product/[slug]/product-features";
@@ -151,6 +152,7 @@ async function ProductPageContent({ params }: { params: Promise<{ slug: string }
 
 	const reviewSummary = reviews?.summary ?? null;
 	const variants = sortVariantsByOptions(product.variants);
+	const shownVariants = browserVariants(variants);
 
 	// The plans a shopper can pick, in the merchant's order. productGet lists inactive plans too, and
 	// the cart refuses those.
@@ -198,7 +200,7 @@ async function ProductPageContent({ params }: { params: Promise<{ slug: string }
 			</Breadcrumb>
 			<div className="lg:grid lg:grid-cols-2 lg:gap-16">
 				{/* Left: Image Gallery (sticky on desktop) */}
-				<MediaGallery images={allImages} productName={product.name} variants={variants} />
+				<MediaGallery images={allImages} productName={product.name} variants={shownVariants} />
 
 				{/* Right: Product Details */}
 				<div className="mt-8 lg:mt-0 space-y-8">
@@ -245,12 +247,12 @@ async function ProductPageContent({ params }: { params: Promise<{ slug: string }
 						/>
 					) : (
 						<AddToCartButton
-							variants={variants}
+							variants={shownVariants}
 							product={{
 								id: product.id,
 								name: product.name,
 								slug: product.slug,
-								images: product.images,
+								images: product.images.slice(0, 1),
 							}}
 							summary={product.summary}
 							volumePricingTiers={product.volumePricingTiers}
