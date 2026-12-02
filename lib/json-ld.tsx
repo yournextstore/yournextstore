@@ -62,26 +62,23 @@ export function buildCollectionBreadcrumbJsonLd(
 	};
 }
 
+/** `trail` is the category and everything above it, top first, each with its address after `/category/`. */
 export function buildCategoryBreadcrumbJsonLd(
-	hierarchy: Array<{ name: string; slug: string }>,
+	trail: Array<{ name: string; path: string }>,
 ): Record<string, unknown> {
 	const baseUrl = getBaseUrl();
-	let path = "";
 
 	return {
 		"@context": "https://schema.org",
 		"@type": "BreadcrumbList",
 		itemListElement: [
 			{ "@type": "ListItem", position: 1, name: "Home", item: baseUrl || undefined },
-			...hierarchy.map((category, index) => {
-				path += `/${category.slug}`;
-				return {
-					"@type": "ListItem",
-					position: index + 2,
-					name: category.name,
-					item: baseUrl ? `${baseUrl}/category${path}` : undefined,
-				};
-			}),
+			...trail.map((category, index) => ({
+				"@type": "ListItem",
+				position: index + 2,
+				name: category.name,
+				item: baseUrl ? `${baseUrl}/category/${category.path}` : undefined,
+			})),
 		],
 	};
 }

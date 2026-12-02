@@ -8,6 +8,7 @@ import { renderToReactElement } from "@tiptap/static-renderer";
 import type { JSONContent } from "commerce-kit";
 import { Children, type ReactNode } from "react";
 import { BlogProductEmbed } from "@/components/blog-product-embed";
+import { richTextLink } from "@/lib/rich-text-link";
 
 // The admin editor writes images as `imageResize`. Alias it onto Image rather than pull the
 // editor-only dependency into the storefront.
@@ -284,6 +285,12 @@ export function TiptapRenderer({ content }: { content: JSONContent | null | unde
 								{children}
 							</td>
 						),
+					},
+					markMapping: {
+						link: ({ mark, children }) => {
+							const link = richTextLink(mark.attrs);
+							return link ? <a {...link}>{children}</a> : children;
+						},
 					},
 					unhandledNode: passThrough,
 					unhandledMark: passThrough,

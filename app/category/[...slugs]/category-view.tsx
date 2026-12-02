@@ -3,8 +3,10 @@ import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
 import { Fragment } from "react";
 import { try_ } from "safe-try";
+import { CategorySubcategories } from "@/components/category-subcategories";
 import { getListingPage, ListingProducts } from "@/components/listing-products";
 import { ProductFilters, ProductFiltersMobile } from "@/components/sections/product-filters";
+import { TiptapRenderer } from "@/components/tiptap-renderer";
 import {
 	Breadcrumb,
 	BreadcrumbItem,
@@ -15,8 +17,11 @@ import {
 } from "@/components/ui/breadcrumb";
 import { cacheFallback, cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
+import { getAllCategories } from "@/lib/catalog-paths";
+import { categoryTrail, subcategoriesOf } from "@/lib/category-tree";
 import { commerce } from "@/lib/commerce";
 import { getFilterFacets, hasFacets } from "@/lib/facets";
+import { buildFaqJsonLd, faqEntries } from "@/lib/faq";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { buildCategoryBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
 import type { CategoryListingParams } from "@/lib/listing-routes";
@@ -100,11 +105,12 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 		return null;
 	}
 
-	// All cached and independent: the category, its facets and the listing page start together.
-	const [category, facets] = await Promise.all([
+	// All cached and independent: the category, its facets, the listing page and the category tree start together.
+	const [category, facets, , categories] = await Promise.all([
 		getCategoryData(slug),
 		getFilterFacets(),
 		getListingPage({ filters, category: slug }),
+		getAllCategories().catch(() => []),
 	]);
 	if (!category?.active) {
 		return null;
@@ -119,39 +125,64 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 		permanentRedirect(`/category/${canonicalPath}`);
 	}
 
+	// The category list knows the whole tree; the category itself carries only its two nearest parents.
+	const fromTree = categoryTrail(categories, category.id);
+	const trail =
+		fromTree.length > 0
+			? fromTree
+			: hierarchy.map((crumb, index) => ({
+					name: crumb.name,
+					path: hierarchy
+						.slice(0, index + 1)
+						.map((c) => c.slug)
+						.join("/"),
+				}));
+	// The texts and the subcategories belong to the category, not to each of its pages: a filtered view or page 2
+	// would repeat them under another address.
+	const firstPage = Object.entries(filters).every(([key, value]) => key === "page" && value === "1");
+	const faqJsonLd = firstPage ? buildFaqJsonLd(faqEntries(category.longDescription)) : null;
+
 	return (
 		<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-			<JsonLdScript data={buildCategoryBreadcrumbJsonLd(hierarchy)} />
+			<JsonLdScript data={buildCategoryBreadcrumbJsonLd(trail)} />
+			{faqJsonLd && <JsonLdScript data={faqJsonLd} />}
 			<Breadcrumb className="mb-6">
 				<BreadcrumbList>
 					<BreadcrumbItem>
 						<BreadcrumbLink render={<Link href="/" />}>Home</BreadcrumbLink>
 					</BreadcrumbItem>
-					{hierarchy.map((crumb, index) => {
-						const path = hierarchy
-							.slice(0, index + 1)
-							.map((c) => c.slug)
-							.join("/");
-						const isLast = index === hierarchy.length - 1;
-						return (
-							<Fragment key={crumb.slug}>
-								<BreadcrumbSeparator />
-								<BreadcrumbItem>
-									{isLast ? (
-										<BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-									) : (
-										<BreadcrumbLink render={<Link href={`/category/${path}`} />}>{crumb.name}</BreadcrumbLink>
-									)}
-								</BreadcrumbItem>
-							</Fragment>
-						);
-					})}
+					{trail.map((crumb, index) => (
+						<Fragment key={crumb.path}>
+							<BreadcrumbSeparator />
+							<BreadcrumbItem>
+								{index === trail.length - 1 ? (
+									<BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+								) : (
+									<BreadcrumbLink render={<Link href={`/category/${crumb.path}`} />}>
+										{crumb.name}
+									</BreadcrumbLink>
+								)}
+							</BreadcrumbItem>
+						</Fragment>
+					))}
 				</BreadcrumbList>
 			</Breadcrumb>
 
 			<div className="mb-10">
 				<h1 className="text-3xl sm:text-4xl font-medium tracking-tight">{category.name}</h1>
+				{firstPage && category.description && (
+					<div className="prose mt-4 max-w-3xl tiptap-content">
+						<TiptapRenderer content={category.description} />
+					</div>
+				)}
 			</div>
+
+			{firstPage && (
+				<CategorySubcategories
+					name={category.name}
+					subcategories={subcategoriesOf(categories, category.id)}
+				/>
+			)}
 
 			<div className={filtersAvailable ? "lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10" : ""}>
 				{filtersAvailable && <ProductFilters facets={facets} showCategories={false} active={filters} />}
@@ -171,6 +202,12 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 					/>
 				</div>
 			</div>
+
+			{firstPage && category.longDescription && (
+				<section className="prose mt-16 max-w-3xl tiptap-content">
+					<TiptapRenderer content={category.longDescription} />
+				</section>
+			)}
 		</div>
 	);
 }

@@ -85,8 +85,13 @@ export async function getAllCategories() {
 		const parents = category.parentId && depth < 2 ? pathOf(category.parentId, depth + 1) : [];
 		return [...parents, category.slug];
 	};
+	// In the store's order, which is the order a category page shows its subcategories in (lib/category-tree.ts).
 	return categories.map((c) => ({
+		id: c.id,
+		name: c.name,
 		path: pathOf(c.id).join("/"),
+		parentId: c.parentId,
+		image: c.image,
 		lastModified: c.updatedAt ?? c.createdAt,
 		hidden: isHiddenFromSearch(c),
 	}));
