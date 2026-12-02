@@ -13,6 +13,9 @@
 # crawler that runs no scripts then reads an empty <main>. See AGENTS.md,
 # "Prerendered catalog pages".
 #
+# A product page may not pass 1 MB: Googlebot reads only the first 2 MB of a document, and a product with
+# many variants can carry each one's data into the page. See AGENTS.md, "Prerendered catalog pages".
+#
 # Usage: scripts/check-shell.sh [file-or-url ...]   (default: .next/server/app/**/*.html)
 #        YNS_SHELL_CHECK=warn   report failures, exit 0
 #        YNS_SHELL_CHECK=off    skip the check entirely
@@ -47,6 +50,7 @@ else
 	done < <(find "$BUILD_DIR" -name '*.html' | sort)
 fi
 
+MAX_PRODUCT_BYTES=1048576
 CHECKED=0
 FAILED=0
 
@@ -106,6 +110,7 @@ for TARGET in ${TARGETS+"${TARGETS[@]}"}; do
 	STREAM_AT="$(grep -b -o -m1 '<div hidden id="S:' "$FILE" | cut -d: -f1 | head -n1 || true)"
 	MAIN_END_AT="$(grep -b -o -m1 '</main>' "$FILE" | cut -d: -f1 | head -n1 || true)"
 	H1_AT="$(grep -b -o -m1 '<h1' "$FILE" | cut -d: -f1 | head -n1 || true)"
+	SIZE="$(wc -c <"$FILE" | tr -d ' ')"
 
 	if [ -z "$HEADER_AT" ]; then
 		printf 'FAIL  %s  no chrome in the prerendered shell\n' "$LABEL"
@@ -118,6 +123,9 @@ for TARGET in ${TARGETS+"${TARGETS[@]}"}; do
 		FAILED=$((FAILED + 1))
 	elif [ -n "$H1_AT" ] && [ -n "$MAIN_END_AT" ] && [ "$H1_AT" -gt "$MAIN_END_AT" ]; then
 		printf 'FAIL  %s  h1@%s comes after </main>@%s\n' "$LABEL" "$H1_AT" "$MAIN_END_AT"
+		FAILED=$((FAILED + 1))
+	elif [[ "$LABEL" == product/* ]] && [ "$SIZE" -gt "$MAX_PRODUCT_BYTES" ]; then
+		printf 'FAIL  %s  %s bytes, over the %s a product page may send\n' "$LABEL" "$SIZE" "$MAX_PRODUCT_BYTES"
 		FAILED=$((FAILED + 1))
 	else
 		printf 'ok    %s  header@%s h1@%s stream@%s\n' "$LABEL" "$HEADER_AT" "${H1_AT:-none}" "${STREAM_AT:-none}"
@@ -132,7 +140,7 @@ fi
 cat >&2 <<'MSG'
 
 check-shell: the documents marked FAIL above are missing the chrome from their
-prerendered shell, or have their content outside <main>. The usual causes:
+prerendered shell, have their content outside <main>, or are too large. The usual causes:
 
   1. a <Suspense> around the children/chrome wrapper in app/layout.tsx — the
      boundary alone streams the chrome out of the shell, even when everything
@@ -146,6 +154,8 @@ prerendered shell, or have their content outside <main>. The usual causes:
      moves a resolved boundary into a hidden segment at the end of the HTML once
      the document passes 12,800 bytes. Render the body directly; a page that can
      be missing keeps only its 404 check in a boundary (NotFoundGuard).
+  5. (size failures) data passed whole to a client component: hand it only the
+     fields the browser reads (see browserVariants on the product page).
 
 See AGENTS.md, "The prerendered shell". YNS_SHELL_CHECK=warn downgrades this to
 a warning, YNS_SHELL_CHECK=off skips it.
