@@ -200,9 +200,9 @@ export function MediaGallery({ images, productName, variants }: MediaGalleryProp
 								<YNSMedia
 									src={image}
 									alt={`${productName} thumbnail ${index + 1}`}
-									fill
-									sizes="80px"
-									className="object-cover"
+									width={80}
+									height={80}
+									className="absolute inset-0 h-full w-full object-cover"
 								/>
 							)}
 						</button>
