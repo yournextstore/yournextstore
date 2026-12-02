@@ -24,7 +24,7 @@ import { getFilterFacets, hasFacets } from "@/lib/facets";
 import { buildFaqJsonLd, faqEntries } from "@/lib/faq";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { buildCategoryBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
-import type { CategoryListingParams } from "@/lib/listing-routes";
+import { type CategoryListingParams, listingPageAddress, listingPageNumber } from "@/lib/listing-routes";
 
 // The SDK loads the parent chain up to 2 levels deep (self -> parent -> grandparent),
 // so the canonical path is capped at 3 segments (e.g. fashion/tops/t-shirts).
@@ -35,7 +35,8 @@ const flattenParents = (category: CategoryLike): Array<{ name: string; slug: str
 	return [...(parent ? flattenParents(parent) : []), { name: category.name, slug: category.slug }];
 };
 
-export async function categoryMetadata(slugs: string[]): Promise<Metadata> {
+/** `page` is the listing's `page` parameter: from the second page on, the page has its own canonical and title. */
+export async function categoryMetadata(slugs: string[], page?: string): Promise<Metadata> {
 	const slug = slugs.at(-1);
 	if (!slug) {
 		return { title: "Category Not Found", robots: { index: false, follow: true } };
@@ -49,9 +50,16 @@ export async function categoryMetadata(slugs: string[]): Promise<Metadata> {
 	const canonicalPath = flattenParents(category as CategoryLike)
 		.map((c) => c.slug)
 		.join("/");
-	const canonical = category.seo?.canonical || `/category/${canonicalPath}`;
-	const title = category.seo?.title || category.name;
-	const description = category.seo?.description || `Shop the ${category.name} category.`;
+	const pageNum = listingPageNumber(page);
+	const later = pageNum > 1;
+	// A canonical the merchant set names the first page; a later page is its own address.
+	const canonical = later
+		? listingPageAddress(`/category/${canonicalPath}`, pageNum)
+		: category.seo?.canonical || `/category/${canonicalPath}`;
+	const firstTitle = category.seo?.title || category.name;
+	const firstDescription = category.seo?.description || `Shop the ${category.name} category.`;
+	const title = later ? `${firstTitle} — Page ${pageNum}` : firstTitle;
+	const description = later ? `${firstDescription} Page ${pageNum}.` : firstDescription;
 
 	return {
 		title,

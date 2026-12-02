@@ -5,7 +5,7 @@ import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { loadsDocument } from "@/lib/listing-navigation";
-import { FILTER_KEYS, type ProductListingParams } from "@/lib/listing-routes";
+import { FILTER_KEYS, listingPageNumber, type ProductListingParams } from "@/lib/listing-routes";
 
 const PRODUCTS_PER_PAGE = 12;
 
@@ -20,7 +20,7 @@ type ListingQuery = {
 export async function getListingPage({ filters, category, order }: ListingQuery) {
 	"use cache";
 	tagKinds("product");
-	const currentPage = Math.max(1, Number(filters.page) || 1);
+	const currentPage = listingPageNumber(filters.page);
 	const result = await commerce.productBrowse({
 		active: true,
 		limit: PRODUCTS_PER_PAGE,

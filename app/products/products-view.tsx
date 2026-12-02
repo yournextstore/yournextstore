@@ -4,7 +4,7 @@ import { getListingPage, ListingProducts } from "@/components/listing-products";
 import { ProductFilters, ProductFiltersMobile } from "@/components/sections/product-filters";
 import { getStoreSeo } from "@/lib/commerce";
 import { getFilterFacets, hasFacets } from "@/lib/facets";
-import type { ProductListingParams } from "@/lib/listing-routes";
+import { listingPageAddress, listingPageNumber, type ProductListingParams } from "@/lib/listing-routes";
 
 // "Featured" follows the sort order the merchant set on the store's `all` collection (newest first without one).
 const sortOptions = [
@@ -16,13 +16,14 @@ const sortOptions = [
 ] as const;
 
 export async function productsMetadata(page: string | undefined): Promise<Metadata> {
-	const pageNum = Math.max(1, Number(page) || 1);
-	const canonical = pageNum > 1 ? `/products?page=${pageNum}` : "/products";
+	const pageNum = listingPageNumber(page);
+	const canonical = listingPageAddress("/products", pageNum);
 	const title = pageNum > 1 ? `All Products — Page ${pageNum}` : "All Products";
 	const { storeName, storeDescription } = await getStoreSeo();
-	const description = storeDescription
+	const firstDescription = storeDescription
 		? `Browse the complete ${storeName} collection. ${storeDescription}`
 		: `Browse the complete ${storeName} product collection.`;
+	const description = pageNum > 1 ? `${firstDescription} Page ${pageNum}.` : firstDescription;
 
 	return {
 		title,

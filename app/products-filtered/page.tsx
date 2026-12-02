@@ -1,5 +1,6 @@
+import { permanentRedirect } from "next/navigation";
 import { ProductsView, productsMetadata } from "@/app/products/products-view";
-import { activeParams, PRODUCT_LISTING_PARAMS } from "@/lib/listing-routes";
+import { activeParams, firstPageAddress, PRODUCT_LISTING_PARAMS } from "@/lib/listing-routes";
 
 // `/products?…` with a filter, sort or page is rewritten here (lib/listing-routes.ts). The query is only known per
 // request, so the page renders in full then: a navigation keeps the current view until it is ready, with no skeleton.
@@ -11,5 +12,10 @@ export async function generateMetadata(props: PageProps<"/products-filtered">) {
 }
 
 export default async function ProductsFilteredPage(props: PageProps<"/products-filtered">) {
-	return <ProductsView filters={activeParams(PRODUCT_LISTING_PARAMS, await props.searchParams)} />;
+	const filters = activeParams(PRODUCT_LISTING_PARAMS, await props.searchParams);
+	const firstPage = firstPageAddress("/products", filters);
+	if (firstPage) {
+		permanentRedirect(firstPage);
+	}
+	return <ProductsView filters={filters} />;
 }
