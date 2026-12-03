@@ -1,5 +1,9 @@
 import { permanentRedirect } from "next/navigation";
-import { CategoryView, categoryMetadata, categoryMissing } from "@/app/category/[...slugs]/category-view";
+import {
+	CategoryView,
+	categoryMetadata,
+	categoryMissing,
+} from "@/app/category-default/[...slugs]/category-view";
 import { NotFoundGuard } from "@/components/not-found-guard";
 import { activeParams, CATEGORY_LISTING_PARAMS, firstPageAddress } from "@/lib/listing-routes";
 

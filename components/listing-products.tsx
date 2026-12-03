@@ -4,7 +4,6 @@ import { ProductCard } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
-import { loadsDocument } from "@/lib/listing-navigation";
 import { FILTER_KEYS, listingPageNumber, type ProductListingParams } from "@/lib/listing-routes";
 
 const PRODUCTS_PER_PAGE = 12;
@@ -93,7 +92,6 @@ export async function ListingProducts({
 				currentPage={currentPage}
 				totalPages={totalPages}
 				filters={query.filters}
-				reloadDocument={loadsDocument(basePath)}
 			/>
 		</div>
 	);

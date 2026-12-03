@@ -78,7 +78,7 @@ export async function getAllCategories() {
 	cacheUntil();
 	const categories = await browseAll((page) => commerce.categoriesBrowse({ active: true, ...page }));
 	const byId = new Map(categories.map((c) => [c.id, c] as const));
-	// Same path as the category canonical: ancestors from the root, at most 3 segments (app/category/[...slugs]).
+	// Same path as the category canonical: ancestors from the root, at most 3 segments (app/category-default/[...slugs]).
 	const pathOf = (id: string, depth = 0): string[] => {
 		const category = byId.get(id);
 		if (!category) return [];

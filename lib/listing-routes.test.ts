@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { firstPageAddress, listingPageAddress, listingPageNumber } from "@/lib/listing-routes";
+import {
+	CATEGORY_LISTING_PARAMS,
+	firstPageAddress,
+	listingPageAddress,
+	listingPageNumber,
+	listingRewrites,
+	PRODUCT_LISTING_PARAMS,
+} from "@/lib/listing-routes";
 
 test("a page parameter names a page only as a whole number from 1 up", () => {
 	expect(listingPageNumber("2")).toBe(2);
@@ -27,4 +34,28 @@ test("an address with a later page, or with no page, stays where it is", () => {
 	expect(firstPageAddress("/category/candles", { page: "2" })).toBeNull();
 	expect(firstPageAddress("/category/candles", { brand: "acme" })).toBeNull();
 	expect(firstPageAddress("/products", {})).toBeNull();
+});
+
+test("a listing address always goes to an internal route: filtered with any listing parameter, default without", () => {
+	const listings = [
+		{
+			source: "/products",
+			filtered: "/products-filtered",
+			default: "/products-default",
+			params: PRODUCT_LISTING_PARAMS,
+		},
+		{
+			source: "/category/:path*",
+			filtered: "/category-filtered/:path*",
+			default: "/category-default/:path*",
+			params: CATEGORY_LISTING_PARAMS,
+		},
+	];
+	for (const listing of listings) {
+		const query = listing.params.map((key) => ({ type: "query" as const, key }));
+		expect(listingRewrites().filter((rewrite) => rewrite.source === listing.source)).toEqual([
+			...query.map((param) => ({ source: listing.source, destination: listing.filtered, has: [param] })),
+			{ source: listing.source, destination: listing.default, missing: query },
+		]);
+	}
 });

@@ -1,4 +1,8 @@
-import { CategoryView, categoryMetadata, categoryMissing } from "@/app/category/[...slugs]/category-view";
+import {
+	CategoryView,
+	categoryMetadata,
+	categoryMissing,
+} from "@/app/category-default/[...slugs]/category-view";
 import { NotFoundGuard } from "@/components/not-found-guard";
 import { getAllCategories, isStaticSlug, PLACEHOLDER_SLUG, withPlaceholder } from "@/lib/catalog-paths";
 
@@ -12,7 +16,7 @@ export async function generateStaticParams() {
 	return withPlaceholder(paths, [PLACEHOLDER_SLUG]).map((slugs) => ({ slugs }));
 }
 
-export async function generateMetadata(props: PageProps<"/category/[...slugs]">) {
+export async function generateMetadata(props: PageProps<"/category-default/[...slugs]">) {
 	const { slugs } = await props.params;
 	return categoryMetadata(slugs);
 }
@@ -32,7 +36,7 @@ export default function CategoryPage(props: Parameters<typeof CategoryPageConten
 	);
 }
 
-async function CategoryPageContent(props: PageProps<"/category/[...slugs]">) {
+async function CategoryPageContent(props: PageProps<"/category-default/[...slugs]">) {
 	const { slugs } = await props.params;
 	return <CategoryView slugs={slugs} filters={{}} />;
 }

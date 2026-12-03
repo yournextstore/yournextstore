@@ -179,9 +179,7 @@ Every page a shopper can land on renders without a skeleton or spinner. Four rul
   legal, collection and category pages therefore export `ensureStatic = "navigation"`: an address
   added after the build renders in full on its first request before anything is sent (and is
   cached from then on), so a missing one answers 404 with the not-found page inside the layout. The
-  export also makes `next build` fail on any request-time read on those routes, so the category
-  page has no `SearchParamsProbe`, and its filter and page controls load the document instead
-  (`lib/listing-navigation.ts`). Check with
+  export also makes `next build` fail on any request-time read on those routes. Check with
   `curl -s -o /dev/null -w '%{http_code}' <store>/product/does-not-exist` (must print `404`).
 - **No `<Suspense>` around cached data.** A `"use cache"` component inside a boundary still ships its
   fallback first and its content later in the same HTML (a late segment swapped in by `$RC`), so
@@ -207,15 +205,17 @@ Every page a shopper can land on renders without a skeleton or spinner. Four rul
   A store's redirects (platform admin, Settings → Redirects) run before the app, and a local build
   never sees them: check them before changing addresses, and change them there, not in Vercel.
 - **Listings: static default view, filtered views on their own route.** `/products` and
-  `/category/…` never read the query, so they prerender. When a listing parameter (filter, sort,
-  page) is present, `next.config.ts` rewrites the request (`listingRewrites()` in
-  `lib/listing-routes.ts`, `beforeFiles`) to `/products-filtered` or `/category-filtered/…`, which
-  render per request. The public URL never changes, and tracking parameters (`utm_*`, `gclid`) keep
-  the static view. `proxy.ts` is platform-managed, which is why this lives in the config. `/products`
-  keeps a `SearchParamsProbe` so the client router asks the server for a new query instead of
-  reusing the static view. The category page can't (it is `ensureStatic = "navigation"`, see
-  above): the client router would show its default view for any query, so its filters and pages
-  load the document (`navigateListing`, `reloadDocument` on the pagination links).
+  `/category/…` have no route of their own: `next.config.ts` rewrites every request
+  (`listingRewrites()` in `lib/listing-routes.ts`, `beforeFiles`). With a listing parameter (filter,
+  sort, page) it goes to `/products-filtered` or `/category-filtered/…`, which read the query and
+  render per request; without one to `/products-default` or `/category-default/…`, which never read
+  it and prerender. The public URL never changes, and tracking parameters (`utm_*`, `gclid`) keep the
+  static view. `proxy.ts` is platform-managed, which is why this lives in the config. Never give a
+  listing's static view a route at its public path: the client router predicts a new address from a
+  route it has seen at the same path, a page that never reads the query looks the same for every
+  query, so `?brand=…` or `?page=2` would show the unfiltered view without asking the server. A path
+  that is always rewritten is never predicted. Check a change by clicking a filter on a built store,
+  not with `curl`, which always reaches the server.
 
 Pages that only make sense per request (search, the `…-filtered` listings, an order's thank-you
 page) export `instant = false` and render in full per request: a navigation keeps the current page

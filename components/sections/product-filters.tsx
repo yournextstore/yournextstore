@@ -17,7 +17,6 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
-import { navigateListing } from "@/lib/listing-navigation";
 import { FILTER_KEYS, toSearchParams } from "@/lib/listing-routes";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -106,7 +105,7 @@ function FilterControls({
 		// Any filter change can shrink the result set — return to the first page.
 		params.delete("page");
 		startTransition(() => {
-			navigateListing(router, pathname, params.size ? `${pathname}?${params}` : pathname);
+			router.push(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
 		});
 	};
 

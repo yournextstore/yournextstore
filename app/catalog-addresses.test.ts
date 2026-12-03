@@ -7,7 +7,7 @@ import { join, relative } from "node:path";
 // view pays for the lookup, the default category view cannot prerender, and links, sitemap and canonicals
 // drift apart. Such a route may only redirect old addresses. [locale] is a language prefix, not a slug.
 const CATALOGUE_READ =
-	/\b(productGet|productBrowse|categoryGet|categoriesBrowse|productPageBody|categoryPageBody)\b|@\/app\/(product|category)\//;
+	/\b(productGet|productBrowse|categoryGet|categoriesBrowse|productPageBody|categoryPageBody)\b|@\/app\/(product|category(-default|-filtered)?)\//;
 const RENDERS = /<\/|\/>/;
 
 const isDynamic = (name: string) => name.startsWith("[") && name !== "[locale]";

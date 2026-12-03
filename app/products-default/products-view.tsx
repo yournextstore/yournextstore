@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SortLinks, SortSelect } from "@/app/products/products-sort-select";
+import { SortLinks, SortSelect } from "@/app/products-default/products-sort-select";
 import { getListingPage, ListingProducts } from "@/components/listing-products";
 import { ProductFilters, ProductFiltersMobile } from "@/components/sections/product-filters";
 import { getStoreSeo } from "@/lib/commerce";

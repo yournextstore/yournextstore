@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { navigateListing } from "@/lib/listing-navigation";
 import { toSearchParams } from "@/lib/listing-routes";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +80,7 @@ export function SortSelect({
 		if (value === null) {
 			return;
 		}
-		navigateListing(router, pathname, buildSortHref(searchParams, pathname, value, defaultValue));
+		router.push(buildSortHref(searchParams, pathname, value, defaultValue), { scroll: false });
 	};
 
 	return (

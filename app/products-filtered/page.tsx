@@ -1,5 +1,5 @@
 import { permanentRedirect } from "next/navigation";
-import { ProductsView, productsMetadata } from "@/app/products/products-view";
+import { ProductsView, productsMetadata } from "@/app/products-default/products-view";
 import { activeParams, firstPageAddress, PRODUCT_LISTING_PARAMS } from "@/lib/listing-routes";
 
 // `/products?…` with a filter, sort or page is rewritten here (lib/listing-routes.ts). The query is only known per

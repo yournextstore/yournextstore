@@ -1,9 +1,15 @@
 /**
  * Listings with a filter, sort or page number render per request on internal `…-filtered` routes; the default views
- * (`/products`, `/category/…`) never read the query, so they prerender in full. The public URL doesn't change:
- * `next.config.ts` rewrites it (`beforeFiles`) when one of the listing's parameters is present. `proxy.ts` is
- * platform-managed, which is why this lives in the config. These lists are the single source for the rewrites, the
- * filter types and the controls: a parameter missing here would silently get the unfiltered static view.
+ * (`/products-default`, `/category-default/…`) never read the query, so they prerender in full. The public URL
+ * doesn't change: `next.config.ts` rewrites it (`beforeFiles`) to the filtered route when one of the listing's
+ * parameters is present, and to the default route when none is. `proxy.ts` is platform-managed, which is why this
+ * lives in the config. These lists are the single source for the rewrites, the filter types and the controls: a
+ * parameter missing here would silently get the unfiltered static view.
+ *
+ * Both sides are rewrites so that no route sits at the public path. The client router predicts the page for an
+ * address it hasn't fetched from a route it has seen at the same path, and would reuse a static route there for
+ * every query string without asking the server. A rewritten address is never predicted, so each new query reaches
+ * the server and its rewrite.
  */
 export const FILTER_KEYS = ["category", "collection", "brand", "priceMin", "priceMax", "vts"] as const;
 
@@ -23,15 +29,32 @@ export type ProductListingParams = ListingParams<(typeof PRODUCT_LISTING_PARAMS)
 export type CategoryListingParams = ListingParams<(typeof CATEGORY_LISTING_PARAMS)[number]>;
 
 const LISTINGS = [
-	{ source: "/products", destination: "/products-filtered", params: PRODUCT_LISTING_PARAMS },
-	{ source: "/category/:path*", destination: "/category-filtered/:path*", params: CATEGORY_LISTING_PARAMS },
+	{
+		source: "/products",
+		filtered: "/products-filtered",
+		default: "/products-default",
+		params: PRODUCT_LISTING_PARAMS,
+	},
+	{
+		source: "/category/:path*",
+		filtered: "/category-filtered/:path*",
+		default: "/category-default/:path*",
+		params: CATEGORY_LISTING_PARAMS,
+	},
 ];
 
-/** One rewrite per parameter: a rewrite's `has` conditions all have to match, and any one parameter is enough here. */
+/**
+ * One filtered rewrite per parameter (a rewrite's `has` conditions all have to match, and any one parameter is
+ * enough), then the default rewrite for an address with none of them.
+ */
 export const listingRewrites = () =>
-	LISTINGS.flatMap(({ source, destination, params }) =>
-		params.map((key) => ({ source, destination, has: [{ type: "query" as const, key }] })),
-	);
+	LISTINGS.flatMap((listing) => {
+		const query = listing.params.map((key) => ({ type: "query" as const, key }));
+		return [
+			...query.map((param) => ({ source: listing.source, destination: listing.filtered, has: [param] })),
+			{ source: listing.source, destination: listing.default, missing: query },
+		];
+	});
 
 /** The listing's parameters from a query, nothing else: tracking parameters (utm_*, gclid) stay out of links and cache keys. */
 export const activeParams = (
