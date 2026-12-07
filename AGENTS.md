@@ -313,19 +313,36 @@ store. Keep them when you touch the chrome, the tokens or a `<head>` asset.
 
 ## Adding locales
 
-The storefront ships single-locale. If you add locales, put **every** locale behind a real route segment (`app/[locale]/…`) and map the unprefixed default-locale URLs onto it. That mapping is split, and the split is not stylistic:
+The storefront ships single-locale. If you add locales, put **every** locale behind a real route segment (`app/[locale]/…`) and map the unprefixed default-locale URLs onto it with `next.config.ts` rewrites. Never in `proxy.ts`: it is platform-managed, and a publish puts any edit to it back. The mapping is split across two rewrite phases, and the split is not stylistic:
 
-| URL | Where | Why |
+| URL | `rewrites()` phase | Why |
 |---|---|---|
-| `/` | `proxy.ts` | a `rewrites()` entry whose `source` is the bare `"/"` gets no RSC twin |
-| `/:path*` | `next.config.ts` `afterFiles` | proxy runs *before* the public directory and would swallow `/logo.svg` |
+| `/` | `beforeFiles` | in `afterFiles`, the bare `"/"` gets no RSC twin on Vercel |
+| `/:path*` | `afterFiles` | `beforeFiles` runs before the public directory and would swallow `/logo.svg` |
 
-A bare-`"/"` rewrite makes the router's flight request for the root (`/?_rsc=…`, `RSC: 1`) resolve to the HTML route and return `text/html`. Next soft-navigates only on `text/x-component`, so every in-app navigation to `/` — the header logo, the locale switcher back to the default language — degrades to a full document load. Path rewrites are unaffected because the `.rsc` suffix rides along inside the param, which is why this breaks exactly one URL and reads like a rendering bug rather than a routing one. `proxy.ts` sees the real request, RSC header included, so `NextResponse.rewrite` keeps the response a flight payload.
+On Vercel the router's flight request for the root (`/?_rsc=…`, `RSC: 1`) becomes `/index.rsc` before the filesystem check. With no root page that file does not exist, the path falls back to `/`, and an `afterFiles` rewrite of `"/"` then serves the HTML page. Next soft-navigates only on `text/x-component`, so every in-app navigation to `/` (the header logo, the switch back to the default language) degrades to a full document load. A `beforeFiles` rewrite turns `/` into `/<default>` before that step, so the flight request resolves to `/<default>.rsc`. `next start` gets both orders right, so only a deployment shows the difference.
 
-The reverse pull is just as real: proxy is step 3 of the routing order and the `public/` directory is step 5, so a broad proxy matcher rewrites static assets into the locale segment and 404s them. Keep the proxy matcher on `"/"`.
+```ts
+async rewrites() {
+	return {
+		beforeFiles: [{ source: "/", destination: "/pl" }, ...listingRewrites()],
+		afterFiles: [{ source: "/:path((?!en(?:/|$)|pl(?:/|$)|api/|_next/).*)", destination: "/pl/:path" }],
+		fallback: [],
+	};
+},
+async redirects() {
+	// The internal prefix of the default locale is never a public address.
+	return [
+		{ source: "/pl", destination: "/", permanent: true },
+		{ source: "/pl/:path*", destination: "/:path*", permanent: true },
+	];
+},
+```
+
+The listing rewrites in `lib/listing-routes.ts` match unprefixed paths only, so a catalog under `app/[locale]` needs them for each locale. Markdown for agents keeps working: the proxy answers `/` and `/<lang>/…` with `Accept: text/markdown` before any rewrite runs.
 
 ```bash
-curl -sI -H 'RSC: 1' https://<store>/ | grep content-type   # must be text/x-component
+curl -sL -o /dev/null -w '%{content_type}\n' -H 'RSC: 1' https://<store>/   # must be text/x-component
 ```
 
 ## Biome Rules
