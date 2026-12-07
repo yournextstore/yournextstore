@@ -3,6 +3,7 @@
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
+import { useReloadOnStaleAction } from "@/components/reload-on-stale-action";
 
 /**
  * Shared fallback for route-level error boundaries. `retry` re-fetches and
@@ -21,6 +22,7 @@ export function RouteErrorFallback({
 	error: Error & { digest?: string };
 	retry: () => void;
 }) {
+	useReloadOnStaleAction(error);
 	useEffect(() => {
 		console.error("route error boundary", { digest: error.digest, error });
 	}, [error]);
