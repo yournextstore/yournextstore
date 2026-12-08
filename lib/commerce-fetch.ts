@@ -2,14 +2,14 @@ import { try_ } from "safe-try";
 
 export type CommerceFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-/** Answers that say "try again later", not "this request is wrong". */
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+/**
+ * Answers that say "try again later", not "this request is wrong". A 429 is not here: the Commerce SDK retries it
+ * itself, honouring `Retry-After`, for reads and writes alike.
+ */
+const RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
 
 /** Waits before the 1st, 2nd and 3rd retry. */
 const RETRY_DELAYS_MS = [500, 1000, 2000];
-
-/** The longest a `Retry-After` header can hold a request, so one answer can't stall a build. */
-const MAX_RETRY_AFTER_MS = 30_000;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -18,18 +18,9 @@ const isNetworkError = (error: Error) =>
 	error instanceof TypeError && /fetch failed|terminated|network/i.test(error.message);
 
 /**
- * `Retry-After` in seconds. The HTTP-date form is ignored: reading the clock outside "use cache"
- * makes a prerender fail, and the backoff is close enough.
- */
-const retryAfterMs = (response: Response) => {
-	const seconds = Number(response.headers.get("Retry-After"));
-	return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds * 1000, MAX_RETRY_AFTER_MS) : null;
-};
-
-/**
  * Wraps the fetch the Commerce SDK uses so a read survives a short Store API failure. A build
  * prerenders many pages at once, and one 500 used to fail the whole build. A GET is retried on
- * 429, 500, 502, 503, 504 and on network errors, up to 3 times. Writes are never retried: they may
+ * 500, 502, 503, 504 and on network errors, up to 3 times. Writes are never retried: they may
  * have taken effect before the error.
  */
 export const createRetryingFetch = (
@@ -50,7 +41,7 @@ export const createRetryingFetch = (
 		if (!RETRYABLE_STATUSES.has(response.status)) return response;
 		// Free the connection: this answer is never read.
 		await response.body?.cancel();
-		await sleep((response.status === 429 ? retryAfterMs(response) : null) ?? delayMs);
+		await sleep(delayMs);
 		return attemptFetch(url, init, attempt + 1);
 	};
 	return (url, init) => attemptFetch(url, init, 0);

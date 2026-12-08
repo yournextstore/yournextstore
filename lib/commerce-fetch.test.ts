@@ -41,11 +41,11 @@ test("returns the last answer after 3 retries", async () => {
 	expect(fetchImpl).toHaveBeenCalledTimes(4);
 });
 
-test("waits as long as a 429's Retry-After asks", async () => {
-	const { sleep, fetch } = setup(respond(429, { "Retry-After": "3" }), respond(200));
+test("leaves a 429 to the Commerce SDK", async () => {
+	const { fetchImpl, fetch } = setup(respond(429, { "Retry-After": "3" }));
 
-	expect((await fetch(URL_, { method: "GET" })).status).toBe(200);
-	expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([3000]);
+	expect((await fetch(URL_, { method: "GET" })).status).toBe(429);
+	expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
 
 test("never retries a write", async () => {

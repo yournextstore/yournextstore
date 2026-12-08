@@ -35,8 +35,9 @@ const fetchWithTimings = process.env.DEBUG_COMMERCE
 		}
 	: undefined;
 
-// Every read retries a short Store API failure (429, 5xx, a dropped connection) before the SDK sees it. During a
-// build on our build machines, every call also names the build that sent it (`withBuildMarker`).
+// Every read retries a short Store API failure (5xx, a dropped connection) before the SDK sees it; the SDK itself
+// retries a 429. During a build on our build machines, every call also names the build that sent it
+// (`withBuildMarker`).
 const commerceFetch = createRetryingFetch(
 	withBuildMarker(fetchWithTimings ?? ((url, init) => fetch(url, init)), process.env.BUILD_ID),
 );
