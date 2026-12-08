@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { ListingPagination } from "@/components/listing-pagination";
 import { ProductCard } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
@@ -33,7 +32,9 @@ export async function getListingPage({ filters, category, order }: ListingQuery)
 		vts: filters.vts,
 	});
 	cacheUntil(nextChangeAtOf(result));
-	return { currentPage, result, totalPages: Math.ceil(result.meta.count / PRODUCTS_PER_PAGE) };
+	const totalPages = Math.ceil(result.meta.count / PRODUCTS_PER_PAGE);
+	// A page number past the last page is not a page: crawlers must not index it as an empty listing.
+	return { currentPage, result, totalPages, outOfRange: currentPage > 1 && currentPage > totalPages };
 }
 
 /**
@@ -59,11 +60,6 @@ export async function ListingProducts({
 				...(Object.keys(activeFilters).length ? { "data-yns-filters": JSON.stringify(activeFilters) } : {}),
 			}
 		: {};
-
-	// A page number past the last page is not a page: answer 404 instead of an empty listing a crawler can index.
-	if (currentPage > 1 && currentPage > totalPages) {
-		notFound();
-	}
 
 	if (result.data.length === 0) {
 		return (

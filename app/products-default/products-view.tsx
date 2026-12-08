@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SortLinks, SortSelect } from "@/app/products-default/products-sort-select";
 import { getListingPage, ListingProducts } from "@/components/listing-products";
+import { NotFoundGuard } from "@/components/not-found-guard";
 import { ProductFilters, ProductFiltersMobile } from "@/components/sections/product-filters";
 import { getStoreSeo } from "@/lib/commerce";
 import { getFilterFacets, hasFacets } from "@/lib/facets";
@@ -46,7 +47,11 @@ export async function ProductsView({ filters }: { filters: ProductListingParams 
 	const sortOption = sortOptions.find((s) => s.value === filters.sort) ?? sortOptions[0];
 	const order = { orderBy: sortOption.orderBy, orderDirection: sortOption.orderDirection };
 	// The listing page starts with the facets instead of after them; the grid below reads the same cache entry.
-	const [facets] = await Promise.all([getFilterFacets(), getListingPage({ filters, order })]);
+	const [facets, listingPage] = await Promise.all([getFilterFacets(), getListingPage({ filters, order })]);
+	// notFound() thrown here, above any boundary, would drop the header and footer; the guard throws inside its own.
+	if (listingPage.outOfRange) {
+		return <NotFoundGuard missing={Promise.resolve(true)} />;
+	}
 	const filtersAvailable = hasFacets(facets);
 
 	return (

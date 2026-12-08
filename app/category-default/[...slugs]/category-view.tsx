@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { try_ } from "safe-try";
 import { CategorySubcategories } from "@/components/category-subcategories";
 import { getListingPage, ListingProducts } from "@/components/listing-products";
+import { NotFoundGuard } from "@/components/not-found-guard";
 import { ProductFilters, ProductFiltersMobile } from "@/components/sections/product-filters";
 import { TiptapRenderer } from "@/components/tiptap-renderer";
 import {
@@ -114,7 +115,7 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 	}
 
 	// All cached and independent: the category, its facets, the listing page and the category tree start together.
-	const [category, facets, , categories] = await Promise.all([
+	const [category, facets, listingPage, categories] = await Promise.all([
 		getCategoryData(slug),
 		getFilterFacets(),
 		getListingPage({ filters, category: slug }),
@@ -122,6 +123,10 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 	]);
 	if (!category?.active) {
 		return null;
+	}
+	// notFound() thrown here, above any boundary, would drop the header and footer; the guard throws inside its own.
+	if (listingPage.outOfRange) {
+		return <NotFoundGuard missing={Promise.resolve(true)} />;
 	}
 	// Category facet is hidden here (it's the page context), so don't count it.
 	const filtersAvailable = hasFacets(facets, { categories: false });
