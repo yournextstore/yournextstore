@@ -197,3 +197,10 @@ test("tells checkout and account pages the shopper's country from the edge, neve
 	const forged = await checkoutRequest({ "x-yns-shopper-country": "US" });
 	expect(forwardedValue(forged, "x-yns-shopper-country")).toBeNull();
 });
+
+test("hands the cookies page to the platform, which renders it for this store", async () => {
+	expect(unstable_doesMiddlewareMatch({ config, url: "/cookies" })).toBe(true);
+
+	const response = await get("/cookies?lang=de");
+	expect(response.headers.get("x-middleware-rewrite")).toBe("https://yns.cx/acme/cookies?lang=de&auth=0");
+});

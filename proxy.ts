@@ -63,6 +63,7 @@ const proxiedRoutes = [
 	"/api/frame-webhook",
 	"/api/montonio-webhook",
 	"/account",
+	"/cookies",
 ];
 
 // Links the platform used to email on this domain. They now live on the platform domain, where
@@ -193,6 +194,7 @@ export const config = {
 		"/digital-assets/:path*",
 		"/account",
 		"/account/:path*",
+		"/cookies",
 		"/_public/:path*",
 		"/gr_sw_main.js",
 		// Pages with a Markdown version (lib/markdown.ts), optionally under a language prefix (`/de`).
