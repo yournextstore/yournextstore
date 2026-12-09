@@ -25,8 +25,6 @@ const NO_STORE_DATA = new Set(["app/footer.tsx:getCopyrightYear"]);
 
 /** Reads that fetch products but show no price, so nothing in them changes on a schedule. */
 const PRICE_FREE = new Set([
-	// Addresses, dates and images for the sitemap and for prerendering.
-	"lib/catalog-paths.ts:getAllProducts",
 	// Names and links only.
 	"app/llms.txt/route.ts:getLlmsTxt",
 	// The product's title and description for the page's metadata.

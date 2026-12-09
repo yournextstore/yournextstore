@@ -51,11 +51,21 @@ export async function browseAll<T>(
 
 const later = (date: string, other: string) => (Date.parse(other) > Date.parse(date) ? other : date);
 
+/** A page of `view=paths`: the published products' addresses only. The pinned commerce-kit has no type for it. */
+type ProductPathsPage = {
+	data: { slug: string; updatedAt: string; images: string[]; seo: { noindex: boolean } }[];
+	meta: { count: number };
+};
+
 export async function getAllProducts() {
 	"use cache";
 	tagKinds("product");
 	cacheUntil();
-	const products = await browseAll((page) => commerce.productBrowse({ active: true, ...page }), MAX_PRODUCTS);
+	const products = await browseAll(
+		(page) =>
+			commerce.request<ProductPathsPage>("/products", { query: { view: "paths", active: true, ...page } }),
+		MAX_PRODUCTS,
+	);
 	return products.map((p) => ({
 		slug: p.slug,
 		updatedAt: p.updatedAt,
