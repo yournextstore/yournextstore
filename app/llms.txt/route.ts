@@ -34,7 +34,13 @@ async function getLlmsTxt() {
 
 	const [products, collections, legalPages, posts] = await Promise.all([
 		commerce
-			.productBrowse({ active: true, limit: FEATURED_PRODUCTS, orderBy: "createdAt", orderDirection: "desc" })
+			.productBrowse({
+				active: true,
+				limit: FEATURED_PRODUCTS,
+				orderBy: "createdAt",
+				orderDirection: "desc",
+				variants: "none",
+			})
 			.catch(() => ({ data: [] })),
 		commerce.collectionBrowse({ active: true, limit: FEATURED_COLLECTIONS }).catch(() => ({ data: [] })),
 		commerce.legalPageBrowse().catch(() => ({ data: [] })),
