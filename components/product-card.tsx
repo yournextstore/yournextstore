@@ -1,5 +1,6 @@
 import type {
 	APICollectionGetByIdResult,
+	APIProductCardsResult,
 	APIProductGetByIdResult,
 	APIProductsBrowseResult,
 } from "commerce-kit";
@@ -14,13 +15,19 @@ import { QuickAddButton } from "./quick-add-button";
 type BrowseProduct = APIProductsBrowseResult["data"][number];
 type CollectionProduct = APICollectionGetByIdResult["productCollections"][number]["product"];
 type FullProduct = NonNullable<APIProductGetByIdResult>;
+type CardProduct = APIProductCardsResult["data"][number];
+export type ProductCardProduct = BrowseProduct | CollectionProduct | FullProduct | CardProduct;
+
+/** A card variant says whether it can be bought; the other shapes carry the stock (null: not tracked). */
+const inStock = (variant: { available: boolean } | { stock: number | null }) =>
+	"available" in variant ? variant.available : variant.stock !== 0;
 
 export async function ProductCard({
 	product,
 	priority = false,
 	listPosition,
 }: {
-	product: BrowseProduct | CollectionProduct | FullProduct;
+	product: ProductCardProduct;
 	priority?: boolean;
 	/**
 	 * The card's 1-based place in a tracked list (`data-yns-list`: search results, a category page). The platform
@@ -51,7 +58,7 @@ export async function ProductCard({
 	// Quick-add buys once, so it's only offered where a one-time purchase is allowed.
 	const oneTimeAllowed = !("subscriptionMode" in product) || product.subscriptionMode === "optional";
 	const singleVariant =
-		oneTimeAllowed && variants?.length === 1 && variants[0]?.stock !== 0 ? variants[0] : null;
+		oneTimeAllowed && variants?.length === 1 && variants[0] && inStock(variants[0]) ? variants[0] : null;
 
 	// A single-variant card deep-links to that variant; a bare link would show the product's default.
 	const onlyVariant = variants?.length === 1 ? variants[0] : null;

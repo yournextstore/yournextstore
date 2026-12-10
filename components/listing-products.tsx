@@ -19,7 +19,7 @@ export async function getListingPage({ filters, category, order }: ListingQuery)
 	"use cache";
 	tagKinds("product");
 	const currentPage = listingPageNumber(filters.page);
-	const result = await commerce.productBrowse({
+	const result = await commerce.productCards({
 		active: true,
 		limit: PRODUCTS_PER_PAGE,
 		offset: (currentPage - 1) * PRODUCTS_PER_PAGE,

@@ -1,4 +1,4 @@
-import { Commerce } from "commerce-kit";
+import { type APIProductCardsQueryParams, type APIProductCardsResult, Commerce } from "commerce-kit";
 import { try_ } from "safe-try";
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds, tagProduct } from "@/lib/cache-tags";
@@ -75,6 +75,15 @@ const browse = client.productBrowse.bind(client);
 
 export const commerce = Object.assign(client, {
 	productBrowse: (...args: Parameters<typeof browse>) => withRetry(() => browse(...args)),
+	/**
+	 * A page of product cards (`view=card`): what a product card shows, about a quarter of the bytes of full products.
+	 * Card variants say whether they can be bought (`available`), not how many are left. The SDK has no method for
+	 * this view.
+	 */
+	productCards: (query: Omit<APIProductCardsQueryParams, "view">) =>
+		withRetry(() =>
+			client.request<APIProductCardsResult>("/products", { query: { ...query, view: "card" } }),
+		),
 });
 
 // Plain "use cache" (not "remote") so store settings can be part of the static

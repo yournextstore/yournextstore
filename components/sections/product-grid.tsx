@@ -1,25 +1,14 @@
-import type {
-	APICollectionGetByIdResult,
-	APIProductGetByIdResult,
-	APIProductsBrowseResult,
-} from "commerce-kit";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
-export type Product = APIProductsBrowseResult["data"][number];
-
 type ProductGridProps = {
 	title?: string;
 	description?: string;
-	products?: (
-		| Product
-		| APICollectionGetByIdResult["productCollections"][number]["product"]
-		| NonNullable<APIProductGetByIdResult>
-	)[];
+	products?: ProductCardProduct[];
 	limit?: number;
 	showViewAll?: boolean;
 	viewAllHref?: string;
@@ -39,8 +28,10 @@ export async function ProductGrid({
 	"use cache";
 	tagKinds("product");
 
-	const displayProducts = products ?? (await commerce.productBrowse({ active: true, limit })).data;
-	cacheUntil(nextChangeAtOf(...displayProducts));
+	const browsed = products ? null : await commerce.productCards({ active: true, limit });
+	const displayProducts = products ?? browsed?.data ?? [];
+	// Cards carry no `nextChangeAt` of their own: a browsed grid follows its list's, given products their own.
+	cacheUntil(nextChangeAtOf(browsed, ...displayProducts));
 
 	return (
 		<section id="products" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">

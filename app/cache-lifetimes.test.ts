@@ -32,7 +32,7 @@ const PRICE_FREE = new Set([
 ]);
 
 const PRODUCT_READ =
-	/commerce\.(productGet|productBrowse|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
+	/commerce\.(productGet|productBrowse|productCards|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
 
 const sourceFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
