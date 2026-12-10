@@ -1,13 +1,13 @@
-import type { APIProductGetByIdResult } from "commerce-kit";
+import type { APIProductCardsResult } from "commerce-kit";
 import { ProductCard } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 
-type FullProduct = NonNullable<APIProductGetByIdResult>;
+type CardProduct = APIProductCardsResult["data"][number];
 
 /** Narrow to the featured variant (its price, image, quick-add); unknown ids keep the full product. */
-const featuredVariantOnly = (product: FullProduct, variantId: string | undefined): FullProduct => {
+const featuredVariantOnly = (product: CardProduct, variantId: string | undefined): CardProduct => {
 	const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
 	return variant ? { ...product, variants: [variant] } : product;
 };
@@ -23,10 +23,24 @@ export async function BlogProductEmbed({
 	"use cache";
 	tagKinds("product");
 
-	const products = (await Promise.all(productIds.map((id) => commerce.productGet({ idOrSlug: id }))))
-		.filter((product): product is FullProduct => product !== null && product.status === "published")
-		.map((product) => featuredVariantOnly(product, variantIds[product.id]));
-	cacheUntil(nextChangeAtOf(...products));
+	const ids = [...new Set(productIds)];
+	// `includeEvents`: a list leaves event products out unless asked, and an embed names them on purpose.
+	const cards =
+		ids.length > 0
+			? await commerce.productCards({
+					active: true,
+					includeEvents: true,
+					ids: ids.join(","),
+					limit: ids.length,
+				})
+			: null;
+	cacheUntil(nextChangeAtOf(cards));
+	// The list comes back in the store's order; the post shows them in the order the editor placed them.
+	const byId = new Map((cards?.data ?? []).map((product) => [product.id, product]));
+	const products = productIds.flatMap((id) => {
+		const product = byId.get(id);
+		return product ? [featuredVariantOnly(product, variantIds[id])] : [];
+	});
 
 	if (products.length === 0) {
 		return null;
