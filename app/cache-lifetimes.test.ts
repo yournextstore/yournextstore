@@ -31,6 +31,34 @@ const PRICE_FREE = new Set([
 	"app/product/[slug]/page.tsx:generateMetadata",
 ]);
 
+/**
+ * Reads that list full products, and why neither cards (`commerce.productCards`, about a quarter of the bytes) nor a
+ * list without variants (`variants: "none"`) will do. A page of full products runs to megabytes.
+ */
+const FULL_PRODUCT_LISTS: Record<string, string> = {
+	"app/search/page.tsx:searchProducts":
+		"The search JSON-LD names each result's first variant by SKU for search tracking; cards carry no SKU.",
+	"app/collection/[slug]/page.tsx:getCollectionProducts":
+		"Only the collection's own endpoint resolves automatic collections and their sort order; it has no card view.",
+	"app/product/[slug]/related-products.tsx:getRelatedProducts":
+		"The related products endpoint has no card view.",
+};
+
+/**
+ * Files that call `fetch` on the server, and why. Store API reads go through the Commerce SDK, and a store photo is
+ * read only by the image optimizer: a server fetch of one repeats on every instance and revalidation and downloads
+ * the full original each time. Files that start with "use client" run in the browser and are not checked.
+ */
+const SERVER_FETCH: Record<string, string> = {
+	"lib/commerce.ts": "The fetch the Commerce SDK itself uses, for Store API calls only.",
+	"app/api/auth/[...all]/route.ts":
+		"Forwards the platform account area's /api/auth calls to the apex backend.",
+	"app/cart/cart-api.ts":
+		"Runs in the browser: client components send cart writes to the app's /api/cart routes.",
+	"lib/search-suggest.ts":
+		"Runs in the browser: the search box asks the platform's keyless, CDN-cached suggest.",
+};
+
 const PRODUCT_READ =
 	/commerce\.(productGet|productBrowse|productCards|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
 
@@ -44,6 +72,7 @@ const sourceFiles = (dir: string): string[] =>
 	);
 
 type CachedRead = { id: string; body: string };
+type SourceFile = { path: string; text: string };
 
 /** Each function with a `"use cache"` directive: its name and its body, up to the end of the function. */
 const cachedReads = (file: string, source: string): CachedRead[] => {
@@ -71,9 +100,42 @@ const showsPricesLate = (read: CachedRead) =>
 	!PRICE_FREE.has(read.id) &&
 	!read.body.includes("cacheUntil(nextChangeAtOf(");
 
-const reads = SOURCE_DIRS.flatMap((dir) => sourceFiles(join(ROOT, dir))).flatMap((path) =>
-	cachedReads(relative(ROOT, path), readFileSync(path, "utf8")),
-);
+/** The argument text of each call `callee` matches in `body`, up to its closing parenthesis. */
+const callArguments = (body: string, callee: RegExp) =>
+	body
+		.split(callee)
+		.slice(1)
+		.map((rest) => {
+			const depths = [...rest].reduce<number[]>((acc, char) => {
+				acc.push((acc.at(-1) ?? 1) + (char === "(" ? 1 : char === ")" ? -1 : 0));
+				return acc;
+			}, []);
+			const end = depths.indexOf(0);
+			return end === -1 ? rest : rest.slice(0, end);
+		});
+
+const readsFullProductList = (read: CachedRead) =>
+	!(read.id in FULL_PRODUCT_LISTS) &&
+	(/commerce\s*\.(productRelated\(|request<APIProductsBrowseResult>)/.test(read.body) ||
+		callArguments(read.body, /commerce\s*\.productBrowse\(/).some(
+			(args) => !args.includes('variants: "none"'),
+		));
+
+const isClientFile = (text: string) => /^\s*["']use client["'];/.test(text);
+
+const fetchesOnServer = (file: SourceFile) =>
+	!(file.path in SERVER_FETCH) && !isClientFile(file.text) && /\bfetch\(/.test(file.text);
+
+const IMAGE_PROCESSING_IMPORT =
+	/\b(?:from|import|require)\s*\(?\s*["'](?:sharp|plaiceholder|@plaiceholder\/[^"']+)["']/;
+
+const importsImageProcessing = (file: SourceFile) => IMAGE_PROCESSING_IMPORT.test(file.text);
+
+const sources: SourceFile[] = SOURCE_DIRS.flatMap((dir) => sourceFiles(join(ROOT, dir))).map((path) => ({
+	path: relative(ROOT, path),
+	text: readFileSync(path, "utf8"),
+}));
+const reads = sources.flatMap((file) => cachedReads(file.path, file.text));
 const idsOf = (found: CachedRead[]) => found.map((read) => read.id);
 
 describe("cached reads", () => {
@@ -101,6 +163,40 @@ describe("cached reads", () => {
 
 	test("a read that shows product prices lives until their next scheduled change", () => {
 		expect(idsOf(reads.filter(showsPricesLate))).toEqual([]);
+	});
+
+	test("a read that lists products reads cards or leaves the variants out", () => {
+		expect(idsOf(reads.filter(readsFullProductList))).toEqual([]);
+	});
+
+	test("a read allowed to list full products is on the list because it still does", () => {
+		const stale = Object.keys(FULL_PRODUCT_LISTS).filter((id) => {
+			const read = reads.find((candidate) => candidate.id === id);
+			return !read || !readsFullProductList({ id: "app/unlisted.tsx:read", body: read.body });
+		});
+		expect(stale).toEqual([]);
+	});
+});
+
+describe("server-side downloads", () => {
+	test("the scan finds the source files", () => {
+		expect(sources.map((file) => file.path)).toContain("lib/commerce.ts");
+	});
+
+	test("only the listed files call fetch on the server", () => {
+		expect(sources.filter(fetchesOnServer).map((file) => file.path)).toEqual([]);
+	});
+
+	test("a file allowed to call fetch is on the list because it still does", () => {
+		const stale = Object.keys(SERVER_FETCH).filter((path) => {
+			const file = sources.find((candidate) => candidate.path === path);
+			return !file || !/\bfetch\(/.test(file.text);
+		});
+		expect(stale).toEqual([]);
+	});
+
+	test("no file imports sharp or plaiceholder", () => {
+		expect(sources.filter(importsImageProcessing).map((file) => file.path)).toEqual([]);
 	});
 });
 
@@ -157,5 +253,55 @@ describe("the checks themselves", () => {
 		);
 		expect(late && showsPricesLate(late)).toBe(true);
 		expect(onTime && showsPricesLate(onTime)).toBe(false);
+	});
+
+	test("a read that lists full products is caught, cards and lists without variants pass", () => {
+		const [full] = read(
+			'\ttagKinds("product");\n\tconst result = await commerce.productBrowse({\n\t\tactive: true,\n\t\t...toFilters(query),\n\t});',
+		);
+		const [related] = read('\ttagKinds("product");\n\treturn commerce.productRelated({ idOrSlug });');
+		const [chained] = read(
+			'\ttagKinds("product");\n\treturn commerce\n\t\t.productBrowse({ active: true })\n\t\t.catch(() => null);',
+		);
+		const [chainedWithoutVariants] = read(
+			'\ttagKinds("product");\n\treturn commerce\n\t\t.productBrowse({ active: true, variants: "none" })\n\t\t.catch(() => null);',
+		);
+		const [request] = read(
+			'\ttagKinds("product");\n\treturn commerce.request<APIProductsBrowseResult>("/collections/x/products");',
+		);
+		const [cards] = read('\ttagKinds("product");\n\treturn commerce.productCards({ active: true });');
+		const [withoutVariants] = read(
+			'\ttagKinds("product");\n\treturn commerce.productBrowse({\n\t\tactive: true,\n\t\tvariants: "none",\n\t});',
+		);
+		const [nextCallFull] = read(
+			'\ttagKinds("product");\n\tconst names = await commerce.productBrowse({ active: true, variants: "none" });\n\tconst full = await commerce.productBrowse({ active: true });',
+		);
+		expect(full && readsFullProductList(full)).toBe(true);
+		expect(related && readsFullProductList(related)).toBe(true);
+		expect(chained && readsFullProductList(chained)).toBe(true);
+		expect(chainedWithoutVariants && readsFullProductList(chainedWithoutVariants)).toBe(false);
+		expect(request && readsFullProductList(request)).toBe(true);
+		expect(cards && readsFullProductList(cards)).toBe(false);
+		expect(withoutVariants && readsFullProductList(withoutVariants)).toBe(false);
+		expect(nextCallFull && readsFullProductList(nextCallFull)).toBe(true);
+	});
+
+	test("a server-side fetch is caught; the browser's and the listed ones pass", () => {
+		const file = (path: string, text: string) => ({ path, text });
+		expect(fetchesOnServer(file("lib/blur.ts", "const response = await fetch(photo);"))).toBe(true);
+		expect(fetchesOnServer(file("app/page.tsx", "await globalThis.fetch(url, init);"))).toBe(true);
+		expect(fetchesOnServer(file("lib/client.ts", '"use client";\n\nawait fetch("/api/cart");'))).toBe(false);
+		expect(fetchesOnServer(file("lib/commerce.ts", "fetch(url, init)"))).toBe(false);
+		expect(fetchesOnServer(file("lib/links.tsx", "router.prefetch(href);"))).toBe(false);
+	});
+
+	test("an import of sharp or plaiceholder is caught", () => {
+		const file = (text: string) => ({ path: "lib/blur.ts", text });
+		expect(importsImageProcessing(file('import sharp from "sharp";'))).toBe(true);
+		expect(importsImageProcessing(file('import { getPlaiceholder } from "plaiceholder";'))).toBe(true);
+		expect(importsImageProcessing(file("const sharp = await import('sharp');"))).toBe(true);
+		expect(importsImageProcessing(file('const sharp = require("sharp");'))).toBe(true);
+		expect(importsImageProcessing(file('import { withPlaiceholder } from "@plaiceholder/next";'))).toBe(true);
+		expect(importsImageProcessing(file('import { sharpen } from "@/lib/sharpen";'))).toBe(false);
 	});
 });
