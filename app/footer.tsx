@@ -18,7 +18,11 @@ async function FooterBlogLink() {
 
 	return (
 		<li>
-			<Link href="/blog" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+			<Link
+				href="/blog"
+				prefetch={false}
+				className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+			>
 				Blog
 			</Link>
 		</li>
@@ -37,7 +41,11 @@ async function FooterContactLink() {
 
 	return (
 		<li>
-			<Link href="/contact" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+			<Link
+				href="/contact"
+				prefetch={false}
+				className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+			>
 				Contact Us
 			</Link>
 		</li>
@@ -63,6 +71,7 @@ async function FooterCollections() {
 					<li key={collection.id}>
 						<Link
 							href={`/collection/${collection.slug}`}
+							prefetch={false}
 							className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 						>
 							{collection.name}
@@ -93,6 +102,7 @@ async function FooterLegalPages() {
 					<li key={page.id}>
 						<Link
 							href={`/legal${page.href}`}
+							prefetch={false}
 							className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 						>
 							{page.label}
@@ -122,7 +132,7 @@ export async function Footer() {
 				<div className="py-12 sm:py-16 flex flex-col sm:flex-row gap-8 sm:gap-16">
 					{/* Brand */}
 					<div className="sm:max-w-xs">
-						<Link href="/" className="text-xl font-bold text-foreground">
+						<Link href="/" prefetch={false} className="text-xl font-bold text-foreground">
 							Your Next Store
 						</Link>
 						<p className="mt-4 text-sm text-muted-foreground leading-relaxed">
@@ -140,6 +150,7 @@ export async function Footer() {
 							<li>
 								<Link
 									href="/about"
+									prefetch={false}
 									className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 								>
 									About Us
@@ -149,6 +160,7 @@ export async function Footer() {
 							<li>
 								<Link
 									href="/faq"
+									prefetch={false}
 									className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 								>
 									FAQ
