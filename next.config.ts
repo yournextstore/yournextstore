@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
 	// Instant Navigations (16.3): every <Link> prefetches the route's shared App Shell.
 	partialPrefetching: true,
 	experimental: {
+		// A page forwarded to the platform (/account, /checkout) renders at /<subdomain>/…, not at the path
+		// the browser shows. Listing the platform here makes the proxy send that path back on RSC requests,
+		// so the router fills route params from it and keeps its prefetches instead of fetching them again.
+		clientParamParsingOrigins: ["^https://yns\\.(store|cx)$"],
 		// Run the React Compiler natively in Turbopack instead of through Babel (16.3 experimental).
 		turbopackRustReactCompiler: true,
 		typedEnv: true,
