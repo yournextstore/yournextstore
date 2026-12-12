@@ -206,7 +206,23 @@ async function NewsletterPopupSection() {
 	if (!me.store.settings?.enabledTools?.newsletterPopup) {
 		return null;
 	}
-	return <NewsletterDialogLoader settings={me.store.settings?.newsletterPopup} />;
+	const popup = me.store.settings.newsletterPopup;
+	return (
+		<NewsletterDialogLoader
+			settings={
+				popup
+					? {
+							delaySeconds: popup.delaySeconds,
+							heading: popup.heading,
+							subheading: popup.subheading,
+							ctaText: popup.ctaText,
+							teaserText: popup.teaserText,
+							imageUrl: popup.imageUrl,
+						}
+					: null
+			}
+		/>
+	);
 }
 
 export default async function RootLayout({

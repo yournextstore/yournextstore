@@ -24,7 +24,6 @@ interface NewsletterPopupSettings {
 	ctaText?: string;
 	teaserText?: string;
 	imageUrl?: string;
-	discountCode?: string;
 }
 
 interface NewsletterDialogProps {
@@ -46,7 +45,7 @@ export function NewsletterDialog({ settings }: NewsletterDialogProps) {
 		settings?.subheading ?? "Subscribe to our newsletter and get an exclusive discount on your first order.";
 	const ctaText = settings?.ctaText ?? "Get My Discount";
 	const teaserText = settings?.teaserText ?? "Unlock 20% Off";
-	const discountCode = settings?.discountCode;
+	const [discountCode, setDiscountCode] = useState<string>();
 	const imageUrl = settings?.imageUrl;
 
 	useEffect(() => {
@@ -101,10 +100,12 @@ export function NewsletterDialog({ settings }: NewsletterDialogProps) {
 		startTransition(async () => {
 			const formData = new FormData();
 			formData.set("email", email);
+			formData.set("popup", "on");
 			formData.set("marketingConsent", marketingConsent ? "on" : "off");
 			const result = await subscribeToNewsletter(null, formData);
 			if (result?.success) {
-				visitor({ email });
+				if (result.email) visitor({ email: result.email });
+				setDiscountCode(result.discountCode);
 				setStep("success");
 				localStorage.setItem(STORAGE_KEY, "true");
 			} else {

@@ -5,9 +5,15 @@ const bot = { isBot: false };
 mock.module("botid/server", () => ({ checkBotId: async () => bot }));
 const commerceModule = await import("@/lib/commerce");
 const contactMessageCreate = mock(async () => ({}));
+const subscriberCreate = mock(async () => ({ pending: false }));
+const popupSettings = mock(async () => ({
+	store: { settings: { enabledTools: { newsletterPopup: true }, newsletterPopup: { discountCode: "SAVE" } } },
+}));
+mock.module("@/lib/store-config", () => ({ getStoreConfig: async () => ({ language: null }) }));
 mock.module("@/lib/commerce", () => ({
 	...commerceModule,
-	commerce: { ...commerceModule.commerce, contactMessageCreate },
+	meGetCached: popupSettings,
+	commerce: { ...commerceModule.commerce, contactMessageCreate, subscriberCreate },
 }));
 const { sendContactMessage } = await import("@/app/contact/action");
 const { subscribeToNewsletter } = await import("@/app/newsletter/action");
@@ -44,6 +50,26 @@ test("sendContactMessage sends a person's message", async () => {
 	const result = await sendContactMessage(null, form({ email: "a@b.co", message: "Hi" }));
 	expect(result?.success).toBe(true);
 	expect(contactMessageCreate).toHaveBeenCalledWith({ email: "a@b.co", message: "Hi" });
+});
+
+test("the popup code is private until a consenting person submits the popup", async () => {
+	const entry = { email: "a@b.co", popup: "on", marketingConsent: "on" };
+	expect(await subscribeToNewsletter(null, form({ ...entry, marketingConsent: "off" }))).not.toHaveProperty(
+		"discountCode",
+	);
+	bot.isBot = true;
+	const botReply = await subscribeToNewsletter(null, form(entry));
+	bot.isBot = false;
+	expect(botReply).not.toHaveProperty("discountCode");
+	expect(subscriberCreate).not.toHaveBeenCalled();
+	expect(await subscribeToNewsletter(null, form({ ...entry, popup: "off" }))).not.toHaveProperty(
+		"discountCode",
+	);
+	expect(popupSettings).not.toHaveBeenCalled();
+	expect(await subscribeToNewsletter(null, form(entry))).toMatchObject({
+		success: true,
+		discountCode: "SAVE",
+	});
 });
 
 test("subscribeToNewsletter rejects a missing email", async () => {

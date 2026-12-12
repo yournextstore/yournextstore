@@ -179,6 +179,12 @@ describe("cached reads", () => {
 });
 
 describe("server-side downloads", () => {
+	test("the static shell never passes offer codes or all popup settings to a client", () => {
+		const layout = sources.find((file) => file.path === "app/layout.tsx")?.text;
+		expect(layout).toBeDefined();
+		expect(layout).not.toMatch(/discountCode|sharedCouponCode|settings=\{(?:popup\}|me\.store\.settings)/);
+	});
+
 	test("the scan finds the source files", () => {
 		expect(sources.map((file) => file.path)).toContain("lib/commerce.ts");
 	});
