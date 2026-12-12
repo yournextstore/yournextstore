@@ -64,7 +64,7 @@ type SourceFile = { path: string; text: string };
 const cachedReads = (file: string, source: string): CachedRead[] => {
 	const lines = source.split("\n");
 	return lines.flatMap((line, index) => {
-		if (line.trim() !== '"use cache";') return [];
+		if (!/^"use cache(?:: remote)?";$/.test(line.trim())) return [];
 		const header = lines
 			.slice(0, index)
 			.findLast((candidate) => /^(export )?(default )?(async function|const) /.test(candidate));
@@ -151,9 +151,29 @@ describe("cached reads", () => {
 	test("a read that lists products reads cards or leaves the variants out", () => {
 		expect(idsOf(reads.filter(readsFullProductList))).toEqual([]);
 	});
+
+	test("legacy SDK fallbacks stay inside the compatibility module", () => {
+		const direct = sources.filter(
+			({ path, text }) =>
+				path !== "lib/compact-catalog.ts" &&
+				/\.(productRelated|collectionBrowse|postBrowse|legalPageBrowse|categoriesBrowse)\s*\(|\.request<APIProductsBrowseResult>/.test(
+					text,
+				),
+		);
+		expect(direct.map(({ path }) => path)).toEqual([]);
+	});
 });
 
 describe("server-side downloads", () => {
+	test("uncached code and raw requests cannot bypass compact product lists", () => {
+		const offenders = sources.filter(
+			({ text }) =>
+				callArguments(text, /\.productBrowse\s*\(/).some((args) => !args.includes('variants: "none"')) ||
+				/\.request(?:<[^>]*>)?\s*\(\s*["'`]\/products(?:\?|["'`])/.test(text),
+		);
+		expect(offenders.map(({ path }) => path)).toEqual([]);
+	});
+
 	test("the static shell never passes offer codes or all popup settings to a client", () => {
 		const layout = sources.find((file) => file.path === "app/layout.tsx")?.text;
 		expect(layout).toBeDefined();

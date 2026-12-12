@@ -52,9 +52,17 @@ Open [localhost:3000](http://localhost:3000) — your store is running.
 | | |
 |---|---|
 | **Familiar patterns** | Idiomatic Next.js App Router (Server Components, Server Actions, `"use cache"`) — matches what LLMs have seen thousands of times |
-| **Commerce Kit SDK** | Methods like `productBrowse()` and `cartUpsert()` have defined input/output shapes. LLMs write correct code when they know the contracts |
+| **Commerce Kit SDK** | `productCards()` and `cartUpsert()` have typed inputs and responses |
 | **Well-defined domain** | Products, variants, carts, checkout — the data models already exist with clear types. No need for the LLM to invent them |
 | **AGENTS.md** | Full project context, SDK examples, Biome rules, and validation checklist — AI agents understand the codebase before writing a single line |
+
+## Storefront data
+
+Grid and search components share the SDK's published product cards. Use `productPaths` for sitemap entries, `categoryTree` for navigation and `productGetCached` once for a product page. The shared `catalog` in `lib/commerce.ts` selects collection pages, related cards, link indexes, excerpts and blog teasers when the installed SDK supplies them. The 0.92.1 fallback keeps the previous server contracts during rollout. Upgrade the platform first, then the SDK, then the template and its themes.
+
+`bun run check` checks request shapes and counts offline. On the matching benchmark catalog, run `bun scripts/check-catalog.ts small` or `bun scripts/check-catalog.ts graingold` with that store's API key in the server environment. The script resolves the store once and checks one public GET per measured view. It prints JSON, gzip and Brotli sizes. Review fixture drift before changing limits.
+
+After the platform and kit releases, run `bun scripts/check-catalog.ts graingold --release` against the matching catalog. It requires the new methods and checks three home shelves, related cards, menu links, legal links, post teasers and product excerpts. Only posts use a credential after the initial store lookup.
 
 ## Tech Stack
 
