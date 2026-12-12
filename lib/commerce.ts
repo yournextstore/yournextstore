@@ -3,6 +3,7 @@ import { try_ } from "safe-try";
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds, tagProduct } from "@/lib/cache-tags";
 import { createRetryingFetch, withBuildMarker } from "@/lib/commerce-fetch";
+import { compactCatalog } from "@/lib/compact-catalog";
 import { invariant } from "@/lib/invariant";
 
 // Override the API host (defaults to yns.store / yns.cx by key prefix). Useful for
@@ -78,6 +79,8 @@ export const commerce = Object.assign(client, {
 	productBrowse: (...args: Parameters<typeof browse>) => withRetry(() => browse(...args)),
 	productCards: (...args: Parameters<typeof cards>) => withRetry(() => cards(...args)),
 });
+
+export const catalog = compactCatalog(commerce);
 
 // Plain "use cache" (not "remote") so store settings can be part of the static
 // shell — remote-cached entries defer to request time and block prerendering
