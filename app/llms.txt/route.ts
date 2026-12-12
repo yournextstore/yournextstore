@@ -1,7 +1,7 @@
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllLegalPages } from "@/lib/catalog-paths";
-import { catalog, getCanonicalUrl, meGetCached } from "@/lib/commerce";
+import { commerce, getCanonicalUrl, meGetCached } from "@/lib/commerce";
 import { richTextPlain, singleLine, truncateAtWord } from "@/lib/seo-text";
 
 const FEATURED_PRODUCTS = 30;
@@ -34,11 +34,11 @@ async function getLlmsTxt() {
 	const contactFormEnabled = me.store.settings?.enabledTools?.contactForm ?? false;
 
 	const [products, collections, legalPages, posts] = await Promise.all([
-		catalog.productExcerpts({ limit: FEATURED_PRODUCTS }).catch(() => ({ data: [] })),
-		catalog.collectionTeasers({ limit: FEATURED_COLLECTIONS }).catch(() => ({ data: [] })),
+		commerce.productExcerpts({ limit: FEATURED_PRODUCTS }).catch(() => ({ data: [] })),
+		commerce.collectionTeasers({ limit: FEATURED_COLLECTIONS }).catch(() => ({ data: [] })),
 		getAllLegalPages().catch(() => []),
 		blogEnabled
-			? catalog.postTeasers({ limit: FEATURED_POSTS }).catch(() => ({ data: [] }))
+			? commerce.postTeasers({ limit: FEATURED_POSTS }).catch(() => ({ data: [] }))
 			: Promise.resolve({ data: [] }),
 	]);
 

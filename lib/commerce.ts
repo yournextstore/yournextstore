@@ -3,7 +3,6 @@ import { try_ } from "safe-try";
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds, tagProduct } from "@/lib/cache-tags";
 import { createRetryingFetch, withBuildMarker } from "@/lib/commerce-fetch";
-import { compactCatalog } from "@/lib/compact-catalog";
 import { invariant } from "@/lib/invariant";
 
 // Override the API host (defaults to yns.store / yns.cx by key prefix). Useful for
@@ -49,13 +48,7 @@ const client = Commerce({
 	fetch: commerceFetch,
 });
 
-/**
- * A full catalogue page (100 products) is a multi-megabyte response, and during a build hundreds of prerenders fetch
- * at once; a body can arrive corrupted (`SyntaxError: Bad control character` while the API's own response is clean).
- * Callers turn an error into an empty list, which "use cache" then keeps in a static page for a day, so a browse
- * read retries twice on a parse or network error first. `commerceFetch` retries a failed request; this also covers a
- * body that breaks off while the SDK reads it.
- */
+// A response can break off after fetch succeeds. Retry the SDK read before an empty grid gets cached.
 const RETRIES = 2;
 
 async function withRetry<T>(request: () => Promise<T>, attempt = 0): Promise<T> {
@@ -72,15 +65,11 @@ async function withRetry<T>(request: () => Promise<T>, attempt = 0): Promise<T> 
 	}
 }
 
-const browse = client.productBrowse.bind(client);
 const cards = client.productCards.bind(client);
 
 export const commerce = Object.assign(client, {
-	productBrowse: (...args: Parameters<typeof browse>) => withRetry(() => browse(...args)),
 	productCards: (...args: Parameters<typeof cards>) => withRetry(() => cards(...args)),
 });
-
-export const catalog = compactCatalog(commerce);
 
 // Plain "use cache" (not "remote") so store settings can be part of the static
 // shell — remote-cached entries defer to request time and block prerendering

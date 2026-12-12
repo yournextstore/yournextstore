@@ -355,9 +355,10 @@ Prefer: named exports, `map`/`filter`/`reduce`, type inference, `as const`, temp
 
 ## Commerce Kit SDK
 
-- Start every theme from the shared reads in `lib/commerce.ts` and `lib/catalog-paths.ts`. Preserve the compatibility module until the pinned SDK supplies all new views.
-- Use `productCards({ active: true })` for grids and ranked search. Use `variantCards` for per-option rows, `productSearch` plus one visible card batch for custom variant ranking, and `productPaths` for static addresses. When the SDK supports `productList`, reserve summaries for links without selection or quick add.
-- Resolve categories from the shared tree. Read page content by ID. Use `catalog.collectionPage` for automatic rules and merchant order, `catalog.productRelatedCards` for suggestions and the shared link and teaser loaders for indexes. Keep full detail on the individual product page. Batch editorial IDs, restore the editor's order and use card review totals.
+- Start every theme from the shared reads in `lib/commerce.ts` and `lib/catalog-paths.ts`. These require commerce-kit 0.93.0 or later. Upgrade older theme dependencies before adopting the loaders.
+- Use `productCards({ active: true })` for grids and ranked search. Use `variantCards` for per-option rows, `productSearch` plus one visible card batch for custom variant ranking, and `productPaths` for static addresses. Reserve `productList` summaries for links without selection or quick add.
+- Resolve categories from the shared tree. Read page content by ID. Use `commerce.collectionPage({ idOrSlug, limit })` for the page and its structured data, `commerce.collectionCards({ idOrSlug, limit })` for shelves and `commerce.productRelatedCards({ idOrSlug, limit })` for suggestions. Preserve automatic rules and merchant order.
+- Use the shared link loaders for menus and sitemaps. Choose `collectionTeasers`, `postTeasers` and `productExcerpts` for editorial indexes. Keep full detail on the individual product page. Batch editorial IDs, restore the editor's order and use card review totals.
 - Keep settings server-side, carts private, `active: true` on public lists and `meta.nextChangeAt` on every enclosing price cache. Run the catalog checks in [Storefront data](README.md#storefront-data) when changing a fetch path.
 
 ```tsx

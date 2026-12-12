@@ -46,7 +46,7 @@ const SERVER_FETCH: Record<string, string> = {
 };
 
 const PRODUCT_READ =
-	/catalog\.(collectionPage|productRelatedCards)\(|commerce\.(productGet|productBrowse|productCards|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
+	/commerce\s*\.(collectionCards|collectionPage|productGet|productList|productCards|productRelatedCards|productSearch|variantCards)\s*\(|productGetCached\(/;
 
 const sourceFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -100,9 +100,13 @@ const callArguments = (body: string, callee: RegExp) =>
 			return end === -1 ? rest : rest.slice(0, end);
 		});
 
-const readsFullProductList = (read: CachedRead) =>
-	/commerce\s*\.(productRelated\(|request<APIProductsBrowseResult>)/.test(read.body) ||
-	callArguments(read.body, /commerce\s*\.productBrowse\(/).some((args) => !args.includes('variants: "none"'));
+const usesLegacyCatalogRead = (source: string) =>
+	/\.(productBrowse|productRelated|collectionBrowse|collectionGet|postBrowse|legalPageBrowse|categoriesBrowse)\s*(?:\?\.)?\s*\(/.test(
+		source,
+	) ||
+	/\.request<APIProductsBrowseResult>|\.request(?:<[^>]*>)?\s*\(\s*["'`]\/(?:products|collections(?:\/[^"'`]+\/products)?)(?:\?|["'`])/.test(
+		source,
+	);
 
 const isClientFile = (text: string) => /^\s*["']use client["'];/.test(text);
 
@@ -147,30 +151,11 @@ describe("cached reads", () => {
 	test("a read that shows product prices lives until their next scheduled change", () => {
 		expect(idsOf(reads.filter(showsPricesLate))).toEqual([]);
 	});
-
-	test("a read that lists products reads cards or leaves the variants out", () => {
-		expect(idsOf(reads.filter(readsFullProductList))).toEqual([]);
-	});
-
-	test("legacy SDK fallbacks stay inside the compatibility module", () => {
-		const direct = sources.filter(
-			({ path, text }) =>
-				path !== "lib/compact-catalog.ts" &&
-				/\.(productRelated|collectionBrowse|postBrowse|legalPageBrowse|categoriesBrowse)\s*\(|\.request<APIProductsBrowseResult>/.test(
-					text,
-				),
-		);
-		expect(direct.map(({ path }) => path)).toEqual([]);
-	});
 });
 
 describe("server-side downloads", () => {
-	test("uncached code and raw requests cannot bypass compact product lists", () => {
-		const offenders = sources.filter(
-			({ text }) =>
-				callArguments(text, /\.productBrowse\s*\(/).some((args) => !args.includes('variants: "none"')) ||
-				/\.request(?:<[^>]*>)?\s*\(\s*["'`]\/products(?:\?|["'`])/.test(text),
-		);
+	test("cached and uncached reads use compact SDK methods", () => {
+		const offenders = sources.filter(({ text }) => usesLegacyCatalogRead(text));
 		expect(offenders.map(({ path }) => path)).toEqual([]);
 	});
 
@@ -253,46 +238,32 @@ describe("the checks themselves", () => {
 		expect(none && setsOwnLifetime(none)).toBe(true);
 	});
 
-	test("a read that shows prices without following their schedule is caught", () => {
-		const [late] = read(
-			'\ttagKinds("product");\n\tcacheUntil();\n\treturn commerce.productBrowse({ active: true });',
-		);
-		const [onTime] = read(
-			'\ttagKinds("product");\n\tconst result = await commerce.productBrowse({ active: true });\n\tcacheUntil(nextChangeAtOf(result));\n\treturn result;',
-		);
-		expect(late && showsPricesLate(late)).toBe(true);
-		expect(onTime && showsPricesLate(onTime)).toBe(false);
-	});
+	test.each(["productCards", "collectionPage", "collectionCards", "productRelatedCards"])(
+		"%s must follow scheduled price changes",
+		(method) => {
+			const call = `const result = await commerce.${method}({ limit: 6 });`;
+			const [late] = read(`\ttagKinds("product");\n\t${call}\n\tcacheUntil();`);
+			const [onTime] = read(`\ttagKinds("product");\n\t${call}\n\tcacheUntil(nextChangeAtOf(result));`);
+			expect(late && showsPricesLate(late)).toBe(true);
+			expect(onTime && showsPricesLate(onTime)).toBe(false);
+		},
+	);
 
-	test("a read that lists full products is caught, cards and lists without variants pass", () => {
-		const [full] = read(
-			'\ttagKinds("product");\n\tconst result = await commerce.productBrowse({\n\t\tactive: true,\n\t\t...toFilters(query),\n\t});',
-		);
-		const [related] = read('\ttagKinds("product");\n\treturn commerce.productRelated({ idOrSlug });');
-		const [chained] = read(
-			'\ttagKinds("product");\n\treturn commerce\n\t\t.productBrowse({ active: true })\n\t\t.catch(() => null);',
-		);
-		const [chainedWithoutVariants] = read(
-			'\ttagKinds("product");\n\treturn commerce\n\t\t.productBrowse({ active: true, variants: "none" })\n\t\t.catch(() => null);',
-		);
-		const [request] = read(
-			'\ttagKinds("product");\n\treturn commerce.request<APIProductsBrowseResult>("/collections/x/products");',
-		);
-		const [cards] = read('\ttagKinds("product");\n\treturn commerce.productCards({ active: true });');
-		const [withoutVariants] = read(
-			'\ttagKinds("product");\n\treturn commerce.productBrowse({\n\t\tactive: true,\n\t\tvariants: "none",\n\t});',
-		);
-		const [nextCallFull] = read(
-			'\ttagKinds("product");\n\tconst names = await commerce.productBrowse({ active: true, variants: "none" });\n\tconst full = await commerce.productBrowse({ active: true });',
-		);
-		expect(full && readsFullProductList(full)).toBe(true);
-		expect(related && readsFullProductList(related)).toBe(true);
-		expect(chained && readsFullProductList(chained)).toBe(true);
-		expect(chainedWithoutVariants && readsFullProductList(chainedWithoutVariants)).toBe(false);
-		expect(request && readsFullProductList(request)).toBe(true);
-		expect(cards && readsFullProductList(cards)).toBe(false);
-		expect(withoutVariants && readsFullProductList(withoutVariants)).toBe(false);
-		expect(nextCallFull && readsFullProductList(nextCallFull)).toBe(true);
+	test("full catalog reads and legacy fallbacks are caught even outside cached functions", () => {
+		for (const source of [
+			"commerce.productBrowse({ active: true })",
+			'commerce\n  .productBrowse({ variants: "none" })',
+			"commerce.productRelated({ idOrSlug })",
+			"commerce.collectionGet({ idOrSlug })",
+			"sdk.collectionLinks?.(page) ?? sdk.collectionBrowse(page)",
+			'commerce.request("/products?limit=20")',
+			"commerce.request<APIProductsBrowseResult>(path)",
+			"sdk.request(`/collections/spring/products`)",
+		]) {
+			expect(usesLegacyCatalogRead(source)).toBe(true);
+		}
+		expect(usesLegacyCatalogRead("commerce.collectionPage({ idOrSlug })")).toBe(false);
+		expect(usesLegacyCatalogRead("commerce.productRelatedCards({ idOrSlug })")).toBe(false);
 	});
 
 	test("a server-side fetch is caught; the browser's and the listed ones pass", () => {

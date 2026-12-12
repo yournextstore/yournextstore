@@ -1,7 +1,6 @@
 import { strict as assert } from "node:assert";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { Commerce } from "commerce-kit";
-import type { CompactReads } from "../lib/compact-catalog";
 
 const fixture = process.argv[2];
 assert(fixture === "small" || fixture === "graingold", "Choose small or graingold");
@@ -9,7 +8,7 @@ const release = process.argv.includes("--release");
 assert(!release || fixture === "graingold", "The release budgets use the GrainGold fixture");
 const { store } = await Commerce().meGet();
 const calls: string[] = [];
-const sdk: ReturnType<typeof Commerce> & Partial<CompactReads> = Commerce({
+const sdk = Commerce({
 	store: store.id,
 	fetch: async (url, init) => {
 		const address = new URL(url);
@@ -81,23 +80,7 @@ if (!small) {
 	assert.equal(search.data.flatMap((product) => product.variants).length, 406);
 }
 
-function requireCompactViews(client: Partial<CompactReads>): asserts client is CompactReads {
-	const methods: (keyof CompactReads)[] = [
-		"collectionCards",
-		"collectionPage",
-		"collectionLinks",
-		"collectionTeasers",
-		"productRelatedCards",
-		"productExcerpts",
-		"postTeasers",
-		"legalPageLinks",
-	];
-	for (const name of methods) assert.equal(typeof client[name], "function", `Install a kit with ${name}`);
-}
-
 if (release) {
-	requireCompactViews(sdk);
-	const compact: CompactReads = sdk;
 	const shelves = [
 		{ idOrSlug: "startseite-ecksofas", limit: 4 },
 		{ idOrSlug: "startseite-betten", limit: 8 },
@@ -105,7 +88,7 @@ if (release) {
 	];
 	const totals = { raw: 0, gzip: 0 };
 	for (const shelf of shelves) {
-		const row = await check(shelf.idOrSlug, () => compact.collectionCards(shelf), 200_000, 25_000);
+		const row = await check(shelf.idOrSlug, () => sdk.collectionCards(shelf), 200_000, 25_000);
 		assert.equal(row.collection.slug, shelf.idOrSlug);
 		assert.equal(row.data.length, shelf.limit);
 		assert.ok(!("productCollections" in row.collection));
@@ -118,18 +101,18 @@ if (release) {
 	assert.ok(first);
 	const related = await check(
 		"related",
-		() => compact.productRelatedCards({ idOrSlug: first.id, limit: 6 }),
+		() => sdk.productRelatedCards({ idOrSlug: first.id, limit: 6 }),
 		35_000,
 		8000,
 	);
 	assert.equal(related.data.length, 6);
 	assert.ok(related.data.every((p) => p.id !== first.id && !("content" in p)));
-	const links = await check("collection links", () => compact.collectionLinks({ limit: 5 }), 1000, 500);
+	const links = await check("collection links", () => sdk.collectionLinks({ limit: 5 }), 1000, 500);
 	assert.equal(links.data.length, 5);
-	const policies = await check("policy links", () => compact.legalPageLinks(), 1000, 500);
+	const policies = await check("policy links", () => sdk.legalPageLinks(), 1000, 500);
 	assert.equal(policies.data.length, 3);
-	const posts = await check("teasers", () => compact.postTeasers({ limit: 24 }), 16_000, 5000);
+	const posts = await check("teasers", () => sdk.postTeasers({ limit: 24 }), 16_000, 5000);
 	assert.equal(posts.data.length, 24);
-	const excerpts = await check("excerpts", () => compact.productExcerpts({ limit: 30 }), 15_000, 5000);
+	const excerpts = await check("excerpts", () => sdk.productExcerpts({ limit: 30 }), 15_000, 5000);
 	assert.equal(excerpts.data.length, 30);
 }

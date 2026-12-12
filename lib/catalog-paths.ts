@@ -1,6 +1,6 @@
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { catalog, commerce } from "@/lib/commerce";
+import { commerce } from "@/lib/commerce";
 import { isHiddenFromSearch } from "@/lib/hidden-from-search";
 
 // Every catalog address, for app/sitemap.ts and for `generateStaticParams`: known pages prerender completely
@@ -76,7 +76,7 @@ export async function getCollectionLinks() {
 	"use cache";
 	tagKinds("collection");
 	cacheUntil();
-	const { data } = await catalog.collectionLinks({ limit: 5 });
+	const { data } = await commerce.collectionLinks({ limit: 5 });
 	return data.map(({ id, name, slug }) => ({ id, name, slug }));
 }
 
@@ -84,7 +84,7 @@ export async function getAllCollections() {
 	"use cache";
 	tagKinds("collection");
 	cacheUntil();
-	const collections = await browseAll((page) => catalog.collectionLinks(page));
+	const collections = await browseAll((page) => commerce.collectionLinks(page));
 	return collections.map((c) => ({ slug: c.slug, lastModified: c.updatedAt, hidden: isHiddenFromSearch(c) }));
 }
 
@@ -118,7 +118,7 @@ export async function getAllLegalPages() {
 	"use cache";
 	tagKinds("legal");
 	cacheUntil();
-	const result = await catalog.legalPageLinks();
+	const result = await commerce.legalPageLinks();
 	return result.data.map(({ id, label, href, updatedAt }) => ({ id, label, path: href, updatedAt }));
 }
 
@@ -126,7 +126,7 @@ export async function getAllPosts() {
 	"use cache";
 	tagKinds("post");
 	cacheUntil();
-	const posts = await browseAll((page) => catalog.postTeasers(page));
+	const posts = await browseAll((page) => commerce.postTeasers(page));
 	// A scheduled post is saved before it goes live, so its last change is the later of the two.
 	return posts.map((p) => ({
 		slug: p.slug,

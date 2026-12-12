@@ -1,71 +1,42 @@
 import { expect, test } from "bun:test";
 import { Commerce } from "commerce-kit";
-import { compactCatalog } from "./compact-catalog";
 
-test("the pinned SDK fallback drops the collection membership graph before caching", async () => {
+test("each compact SDK method sends one GET with its expected view and credentials", async () => {
 	const requests: string[] = [];
 	const sdk = Commerce({
 		token: "test",
 		store: "test-store",
-		fetch: async (url) => {
-			const { pathname } = new URL(url);
-			requests.push(pathname);
-			return Response.json(
-				pathname.endsWith("/products")
-					? { data: [], meta: { count: 0, nextChangeAt: null } }
-					: { id: "c", name: "Spring", slug: "spring", active: true, productCollections: [{ id: "p" }] },
-			);
+		fetch: async (url, init) => {
+			const { pathname, searchParams } = new URL(url);
+			const keyed = new Headers(init.headers).has("authorization");
+			expect(init.method).toBe("GET");
+			expect(keyed).toBe(pathname === "/api/v1/posts");
+			expect(searchParams.get("store")).toBe(keyed ? null : "test-store");
+			searchParams.delete("store");
+			searchParams.sort();
+			requests.push(`${pathname}?${searchParams}`);
+			return Response.json({ data: [], meta: { count: 0 } });
 		},
 	});
-	Object.defineProperty(sdk, "collectionPage", { value: undefined });
-	const api = compactCatalog(sdk);
-	const result = await api.collectionPage("spring", 12);
-	expect(requests).toEqual(["/api/v1/collections/spring", "/api/v1/collections/spring/products"]);
-	expect(result?.collection).toMatchObject({ name: "Spring" });
-	expect(result?.collection).not.toHaveProperty("productCollections");
-});
 
-test("the new SDK uses one call for each section, with no legacy downloads", async () => {
-	const requests: string[] = [];
-	const sdk = Commerce({
-		token: "test",
-		store: "test-store",
-		fetch: async (url) => {
-			throw new Error(`Unexpected legacy read ${url}`);
-		},
-	});
-	const listing = (view: string) => {
-		requests.push(view);
-		return { data: [], meta: { count: 0, nextChangeAt: null, limit: 6, offset: 0 } };
-	};
-	const api = compactCatalog(
-		Object.assign(sdk, {
-			collectionPage: async () => ({
-				...listing("page"),
-				collection: {
-					id: "c",
-					slug: "c",
-					name: "Spring",
-					description: null,
-					image: null,
-					seo: {},
-					structuredData: null,
-				},
-			}),
-			collectionLinks: async () => listing("links"),
-			collectionTeasers: async () => listing("collections"),
-			postTeasers: async () => listing("posts"),
-			legalPageLinks: async () => listing("legal"),
-			productRelatedCards: async () => listing("related"),
-			productExcerpts: async () => listing("excerpts"),
-		}),
-	);
-	await api.collectionPage("c", 100);
-	await api.collectionLinks({ limit: 5 });
-	await api.collectionTeasers({ limit: 15 });
-	await api.postTeasers({ limit: 24 });
-	await api.legalPageLinks();
-	await api.productRelatedCards("p", 6);
-	await api.productExcerpts({ limit: 30 });
-	expect(requests).toEqual(["page", "links", "collections", "posts", "legal", "related", "excerpts"]);
+	await sdk.collectionPage({ idOrSlug: "spring", limit: 100 });
+	await sdk.collectionCards({ idOrSlug: "spring", limit: 8 });
+	await sdk.collectionLinks({ limit: 5 });
+	await sdk.collectionTeasers({ limit: 15 });
+	await sdk.postTeasers({ limit: 24 });
+	await sdk.legalPageLinks();
+	await sdk.productRelatedCards({ idOrSlug: "bed", limit: 6 });
+	await sdk.productExcerpts({ limit: 30 });
+	await sdk.productList({ limit: 10 });
+	expect(requests).toEqual([
+		"/api/v1/collections/spring?limit=100&view=page",
+		"/api/v1/collections/spring?limit=8&view=card",
+		"/api/v1/collections?active=true&limit=5&view=links",
+		"/api/v1/collections?active=true&limit=15&view=teaser",
+		"/api/v1/posts?active=true&limit=24&view=teaser",
+		"/api/v1/legal-pages?view=links",
+		"/api/v1/products/bed/related?limit=6&view=card",
+		"/api/v1/products?active=true&limit=30&view=excerpt",
+		"/api/v1/products?active=true&limit=10&view=summary",
+	]);
 });

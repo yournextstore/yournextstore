@@ -1,3 +1,4 @@
+import type { APICollectionPageResult } from "commerce-kit";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { try_ } from "safe-try";
@@ -15,8 +16,7 @@ import {
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllCollections, slugParams } from "@/lib/catalog-paths";
-import { catalog, getStoreSeo } from "@/lib/commerce";
-import type { CollectionHeader as Collection } from "@/lib/compact-catalog";
+import { commerce, getStoreSeo } from "@/lib/commerce";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { apiStructuredData, buildCollectionBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
 import { markdownAlternate } from "@/lib/markdown";
@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 	};
 }
 
-function CollectionHeader({ collection }: { collection: Collection }) {
+function CollectionHeader({ collection }: { collection: APICollectionPageResult["collection"] }) {
 	return (
 		<section className="relative overflow-hidden bg-secondary/30">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -104,18 +104,19 @@ function CollectionHeader({ collection }: { collection: Collection }) {
 // Every known address prerenders in full; one added later renders on its first visit (lib/catalog-paths.ts).
 export const generateStaticParams = () => slugParams(getAllCollections(), (collection) => collection.slug);
 
-// The SDK throws on a 404 despite its `| null` type. Without the null, the `!collection`
-// branches never run and an unknown slug answers 200 with the error page.
+// The SDK throws on a missing slug. NotFoundGuard needs a null result to send a 404.
 const getCollectionData = async (slug: string) => {
 	"use cache";
 	tagKinds("collection", "product", "review");
-	const [error, collection] = await try_(catalog.collectionPage(slug, COLLECTION_PRODUCTS_LIMIT));
-	if (error || !collection) {
+	const [error, page] = await try_(
+		commerce.collectionPage({ idOrSlug: slug, limit: COLLECTION_PRODUCTS_LIMIT }),
+	);
+	if (error || !page?.collection || !Array.isArray(page.data)) {
 		cacheFallback();
 		return null;
 	}
-	cacheUntil(nextChangeAtOf(collection));
-	return collection;
+	cacheUntil(nextChangeAtOf(page));
+	return page;
 };
 
 // An address added after the build renders in full on its first request before anything is sent, so a missing one

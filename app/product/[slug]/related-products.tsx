@@ -1,14 +1,14 @@
 import { ProductGrid } from "@/components/sections/product-grid";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { catalog } from "@/lib/commerce";
+import { commerce } from "@/lib/commerce";
 
 // The merchant's suggested products first, then the same category. The platform picks the
 // order and leaves out the product itself and anything a shopper can't buy right now.
 async function getRelatedProducts(productId: string) {
 	"use cache";
 	tagKinds("product", "category", "review");
-	const result = await catalog.productRelatedCards(productId, 6);
+	const result = await commerce.productRelatedCards({ idOrSlug: productId, limit: 6 });
 	cacheUntil(nextChangeAtOf(result, ...result.data));
 	return result;
 }
