@@ -3,6 +3,7 @@ import { ProductCard } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
+import { embedQueries } from "@/lib/embed-products";
 
 type CardProduct = APIProductCardsResult["data"][number];
 
@@ -12,34 +13,33 @@ const featuredVariantOnly = (product: CardProduct, variantId: string | undefined
 	return variant ? { ...product, variants: [variant] } : product;
 };
 
+export async function getEmbedCards(ids: string[]) {
+	"use cache";
+	tagKinds("product");
+	const pages = await Promise.all(embedQueries(ids).map((query) => commerce.productCards(query)));
+	cacheUntil(nextChangeAtOf(...pages));
+	return new Map(pages.flatMap((page) => page.data).map((product) => [product.id, product]));
+}
+
 /** The editor stores product ids (plus an optional productId → variantId map); the storefront resolves them. */
 export async function BlogProductEmbed({
+	cards,
 	productIds,
 	variantIds = {},
 }: {
+	cards: ReturnType<typeof getEmbedCards>;
 	productIds: string[];
 	variantIds?: Record<string, string>;
 }) {
-	"use cache";
-	tagKinds("product");
-
-	const ids = [...new Set(productIds)];
-	// `includeEvents`: a list leaves event products out unless asked, and an embed names them on purpose.
-	const cards =
-		ids.length > 0
-			? await commerce.productCards({
-					active: true,
-					includeEvents: true,
-					ids: ids.join(","),
-					limit: ids.length,
-				})
-			: null;
-	cacheUntil(nextChangeAtOf(cards));
 	// The list comes back in the store's order; the post shows them in the order the editor placed them.
-	const byId = new Map((cards?.data ?? []).map((product) => [product.id, product]));
+	const byId = await cards;
+	const instances = new Map<string, number>();
 	const products = productIds.flatMap((id) => {
 		const product = byId.get(id);
-		return product ? [featuredVariantOnly(product, variantIds[id])] : [];
+		if (!product) return [];
+		const occurrence = (instances.get(id) ?? 0) + 1;
+		instances.set(id, occurrence);
+		return [{ key: `${id}-${occurrence}`, product: featuredVariantOnly(product, variantIds[id]) }];
 	});
 
 	if (products.length === 0) {
@@ -48,8 +48,8 @@ export async function BlogProductEmbed({
 
 	return (
 		<div className="not-prose clear-both my-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-			{products.map((product) => (
-				<ProductCard key={product.id} product={product} />
+			{products.map(({ product, key }) => (
+				<ProductCard key={key} product={product} />
 			))}
 		</div>
 	);

@@ -7,7 +7,8 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { renderToReactElement } from "@tiptap/static-renderer";
 import type { JSONContent } from "commerce-kit";
 import { Children, type ReactNode } from "react";
-import { BlogProductEmbed } from "@/components/blog-product-embed";
+import { BlogProductEmbed, getEmbedCards } from "@/components/blog-product-embed";
+import { embedProductIds } from "@/lib/embed-products";
 import { richTextLink } from "@/lib/rich-text-link";
 
 // The admin editor writes images as `imageResize`. Alias it onto Image rather than pull the
@@ -238,6 +239,8 @@ export function TiptapRenderer({ content }: { content: JSONContent | null | unde
 	);
 	if (prunedChildren.length === 0) return null;
 	const pruned: TiptapJSONContent = { ...root, content: prunedChildren };
+	const productIds = embedProductIds(prunedChildren);
+	const cards = productIds.length ? getEmbedCards(productIds) : null;
 
 	return (
 		<>
@@ -256,8 +259,9 @@ export function TiptapRenderer({ content }: { content: JSONContent | null | unde
 											),
 										)
 									: {};
-							return Array.isArray(ids) ? (
+							return cards && Array.isArray(ids) ? (
 								<BlogProductEmbed
+									cards={cards}
 									productIds={ids.filter((id) => typeof id === "string")}
 									variantIds={variantIds}
 								/>
