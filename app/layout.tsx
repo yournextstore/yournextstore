@@ -23,7 +23,8 @@ import { StoreChatSection } from "@/components/store-chat/store-chat-section";
 import { StoreConfigProvider } from "@/components/store-config-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
-import { commerce, getCanonicalUrl, getStoreFaviconUrl, meGetCached } from "@/lib/commerce";
+import { getCollectionLinks } from "@/lib/catalog-paths";
+import { getCanonicalUrl, getStoreFaviconUrl, meGetCached } from "@/lib/commerce";
 import { StoreJsonLd } from "@/lib/json-ld";
 import { siteVerificationMetadata } from "@/lib/site-verification";
 import { getStoreConfig } from "@/lib/store-config";
@@ -119,15 +120,12 @@ async function getNavLinks(): Promise<NavLink[]> {
 	"use cache";
 	tagKinds("store", "collection");
 	cacheUntil();
-	const [collections, me] = await Promise.all([
-		commerce.collectionBrowse({ active: true, limit: 5 }),
-		meGetCached().catch(() => null),
-	]);
+	const [collections, me] = await Promise.all([getCollectionLinks(), meGetCached().catch(() => null)]);
 	const blogEnabled = me?.store.settings?.enabledTools?.blog ?? false;
 	return [
 		{ href: "/", label: "Home" },
 		{ href: "/products", label: "Products" },
-		...collections.data.map((collection) => ({
+		...collections.map((collection) => ({
 			href: `/collection/${collection.slug}`,
 			label: collection.name,
 		})),

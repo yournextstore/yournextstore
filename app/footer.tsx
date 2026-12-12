@@ -4,7 +4,8 @@ import { CookieSettingsLink } from "@/components/cookie-consent-banner";
 import { PaymentMethods } from "@/components/payment-methods";
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { commerce, meGetCached } from "@/lib/commerce";
+import { getAllLegalPages, getCollectionLinks } from "@/lib/catalog-paths";
+import { meGetCached } from "@/lib/commerce";
 
 async function FooterBlogLink() {
 	"use cache";
@@ -57,9 +58,9 @@ async function FooterCollections() {
 	tagKinds("collection");
 	cacheUntil();
 
-	const collections = await commerce.collectionBrowse({ active: true, limit: 5 });
+	const collections = await getCollectionLinks();
 
-	if (collections.data.length === 0) {
+	if (collections.length === 0) {
 		return null;
 	}
 
@@ -67,7 +68,7 @@ async function FooterCollections() {
 		<div>
 			<h3 className="text-sm font-semibold text-foreground">Collections</h3>
 			<ul className="mt-4 space-y-3">
-				{collections.data.map((collection) => (
+				{collections.map((collection) => (
 					<li key={collection.id}>
 						<Link
 							href={`/collection/${collection.slug}`}
@@ -88,9 +89,9 @@ async function FooterLegalPages() {
 	tagKinds("legal");
 	cacheUntil();
 
-	const pages = await commerce.legalPageBrowse();
+	const pages = await getAllLegalPages();
 
-	if (pages.data.length === 0) {
+	if (pages.length === 0) {
 		return null;
 	}
 
@@ -98,10 +99,10 @@ async function FooterLegalPages() {
 		<div>
 			<h3 className="text-sm font-semibold text-foreground">Legal</h3>
 			<ul className="mt-4 space-y-3">
-				{pages.data.map((page) => (
+				{pages.map((page) => (
 					<li key={page.id}>
 						<Link
-							href={`/legal${page.href}`}
+							href={`/legal${page.path}`}
 							prefetch={false}
 							className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 						>

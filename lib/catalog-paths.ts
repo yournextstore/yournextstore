@@ -1,6 +1,6 @@
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { commerce } from "@/lib/commerce";
+import { catalog, commerce } from "@/lib/commerce";
 import { isHiddenFromSearch } from "@/lib/hidden-from-search";
 
 // Every catalog address, for app/sitemap.ts and for `generateStaticParams`: known pages prerender completely
@@ -72,11 +72,19 @@ export async function getAllProducts() {
 	}));
 }
 
+export async function getCollectionLinks() {
+	"use cache";
+	tagKinds("collection");
+	cacheUntil();
+	const { data } = await catalog.collectionLinks({ limit: 5 });
+	return data.map(({ id, name, slug }) => ({ id, name, slug }));
+}
+
 export async function getAllCollections() {
 	"use cache";
 	tagKinds("collection");
 	cacheUntil();
-	const collections = await browseAll((page) => commerce.collectionBrowse({ active: true, ...page }));
+	const collections = await browseAll((page) => catalog.collectionLinks(page));
 	return collections.map((c) => ({ slug: c.slug, lastModified: c.updatedAt, hidden: isHiddenFromSearch(c) }));
 }
 
@@ -110,8 +118,8 @@ export async function getAllLegalPages() {
 	"use cache";
 	tagKinds("legal");
 	cacheUntil();
-	const result = await commerce.legalPageBrowse();
-	return result.data.map((p) => ({ path: p.href, updatedAt: p.updatedAt }));
+	const result = await catalog.legalPageLinks();
+	return result.data.map(({ id, label, href, updatedAt }) => ({ id, label, path: href, updatedAt }));
 }
 
 export async function getAllPosts() {
