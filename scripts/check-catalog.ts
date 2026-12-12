@@ -12,12 +12,13 @@ const sdk = Commerce({
 	store: store.id,
 	fetch: async (url, init) => {
 		const address = new URL(url);
+		assert.equal(init.method, "GET");
 		const post = address.pathname === "/api/v1/posts";
 		assert.equal(new Headers(init.headers).has("authorization"), post);
 		if (!post) assert.equal(address.searchParams.get("store"), store.id);
 		if (address.pathname === "/api/v1/products") {
 			assert.equal(address.searchParams.get("active"), "true");
-			assert.ok(["card", "paths", "excerpt"].includes(address.searchParams.get("view") ?? ""));
+			assert.ok(["card", "paths", "excerpt", "summary"].includes(address.searchParams.get("view") ?? ""));
 		}
 		calls.push(address.pathname);
 		return fetch(url, init);
@@ -97,22 +98,54 @@ if (release) {
 		totals.gzip += gzipSync(body, { level: 6 }).length;
 	}
 	assert.ok(totals.raw <= 200_000 && totals.gzip <= 25_000, "Three shelves exceeded their combined budget");
+}
+
+if (small || release) {
 	const first = grid.data[0];
 	assert.ok(first);
 	const related = await check(
 		"related",
 		() => sdk.productRelatedCards({ idOrSlug: first.id, limit: 6 }),
-		35_000,
-		8000,
+		small ? 7500 : 35_000,
+		small ? 1500 : 8000,
 	);
 	assert.equal(related.data.length, 6);
 	assert.ok(related.data.every((p) => p.id !== first.id && !("content" in p)));
 	const links = await check("collection links", () => sdk.collectionLinks({ limit: 5 }), 1000, 500);
-	assert.equal(links.data.length, 5);
+	assert.equal(links.data.length, small ? 3 : 5);
 	const policies = await check("policy links", () => sdk.legalPageLinks(), 1000, 500);
 	assert.equal(policies.data.length, 3);
 	const posts = await check("teasers", () => sdk.postTeasers({ limit: 24 }), 16_000, 5000);
-	assert.equal(posts.data.length, 24);
-	const excerpts = await check("excerpts", () => sdk.productExcerpts({ limit: 30 }), 15_000, 5000);
-	assert.equal(excerpts.data.length, 30);
+	assert.ok(posts.data.every((post) => !("content" in post)));
+	if (!small) assert.equal(posts.data.length, 24);
+	const excerpts = await check(
+		"excerpts",
+		() => sdk.productExcerpts({ limit: 30 }),
+		small ? 2000 : 15_000,
+		small ? 900 : 5000,
+	);
+	assert.equal(excerpts.data.length, small ? 14 : 30);
+
+	if (small) {
+		const summaries = await check("summaries", () => sdk.productList({ limit: 12 }), 5500, 1500);
+		assert.deepEqual(
+			summaries.data.map((p) => p.id),
+			grid.data.map((p) => p.id),
+		);
+		const teasers = await check("collection teasers", () => sdk.collectionTeasers({ limit: 15 }), 1200, 600);
+		assert.deepEqual(
+			teasers.data.map((c) => c.id),
+			links.data.map((c) => c.id),
+		);
+		const collection = links.data[0];
+		assert.ok(collection);
+		const params = { idOrSlug: collection.slug, limit: 8 };
+		const shelf = await check("shelf", () => sdk.collectionCards(params), 2500, 1100);
+		const page = await check("collection page", () => sdk.collectionPage(params), 4000, 1500);
+		assert.equal(shelf.data.length, 2);
+		assert.ok(!("description" in shelf.collection));
+		assert.ok(page.collection.structuredData);
+		assert.equal(page.meta.count, shelf.meta.count);
+		assert.deepEqual(page.data, shelf.data);
+	}
 }

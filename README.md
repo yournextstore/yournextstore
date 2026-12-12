@@ -62,9 +62,9 @@ The template requires commerce-kit 0.93.0 or later. Use the shared `commerce` cl
 
 Use `productCards` for grids and ranked search, `collectionCards` for shelves, `collectionPage` for a collection with structured data and `productRelatedCards` for suggestions. Use `productPaths` for sitemap entries, `categoryTree` for navigation and `productGetCached` once for a product page. Indexes use `collectionLinks`, `legalPageLinks`, `collectionTeasers`, `postTeasers` and `productExcerpts`.
 
-`bun run check` checks request shapes and counts offline. On the matching benchmark catalog, run `bun scripts/check-catalog.ts small` or `bun scripts/check-catalog.ts graingold` with that store's API key in the server environment. The script resolves the store once and checks one public GET per measured view. It prints JSON, gzip and Brotli sizes. Review fixture drift before changing limits.
+`bun run check` checks request shapes and counts offline. On the matching benchmark catalog, run `bun scripts/check-catalog.ts small` or `bun scripts/check-catalog.ts graingold` with that store's API key in the server environment. The script resolves the store once and checks one GET per measured view. Only post teasers require credentials after the store lookup. The small fixture also checks that the shelf and collection page agree on products and ordering. The script prints JSON, gzip and Brotli sizes. Review fixture drift before changing limits.
 
-Run `bun scripts/check-catalog.ts graingold --release` once the target platform serves all compact views. It checks three home shelves, related cards, menu links, legal links, post teasers and product excerpts. Only posts use a credential after the initial store lookup.
+Run `bun scripts/check-catalog.ts graingold --release` once the target platform serves all compact views. It checks three home shelves, related cards, menu links, legal links, post teasers and product excerpts.
 
 ## Tech Stack
 
