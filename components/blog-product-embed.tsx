@@ -1,17 +1,8 @@
-import type { APIProductCardsResult } from "commerce-kit";
 import { ProductCard } from "@/components/product-card";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
-import { embedQueries } from "@/lib/embed-products";
-
-type CardProduct = APIProductCardsResult["data"][number];
-
-/** Narrow to the featured variant (its price, image, quick-add); unknown ids keep the full product. */
-const featuredVariantOnly = (product: CardProduct, variantId: string | undefined): CardProduct => {
-	const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
-	return variant ? { ...product, variants: [variant] } : product;
-};
+import { embedQueries, featuredVariantOnly } from "@/lib/embed-products";
 
 export async function getEmbedCards(ids: string[]) {
 	"use cache";

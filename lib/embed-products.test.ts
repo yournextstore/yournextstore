@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Commerce } from "commerce-kit";
-import { embedProductIds, embedQueries } from "./embed-products";
+import { embedProductIds, embedQueries, featuredVariantOnly } from "./embed-products";
 
 test("nested blocks share a canonical ID set without changing the source order", () => {
 	const a = "019e6ffb-eb22-76e8-bbd1-fb352898210a";
@@ -20,6 +20,20 @@ test("nested blocks share a canonical ID set without changing the source order",
 		]),
 	).toEqual([a, b, c]);
 	expect(ids).toEqual([b, a, b]);
+});
+
+test("featured variants keep their own photos and price without mutating a shared card", () => {
+	const red = { id: "red", images: ["red.jpg", "back.jpg"], price: "2200" };
+	const blue = { id: "blue", images: [], price: "1800" };
+	const product = { images: ["default.jpg", "back.jpg"], variants: [blue, red] };
+	const featured = featuredVariantOnly(product, "red");
+	expect(featured.variants).toEqual([red]);
+	expect(featured.images).toEqual(["red.jpg", "back.jpg", "default.jpg"]);
+	expect(featuredVariantOnly(product, "blue").images).toEqual(["default.jpg", "back.jpg"]);
+	expect(featuredVariantOnly(product, "unknown")).toBe(product);
+	expect(featuredVariantOnly(product, undefined)).toBe(product);
+	expect(product.variants).toEqual([blue, red]);
+	expect(product.images).toEqual(["default.jpg", "back.jpg"]);
 });
 
 const catalog = () => {
