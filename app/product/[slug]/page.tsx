@@ -97,6 +97,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // Every known address prerenders in full; one added later renders on its first visit (lib/catalog-paths.ts).
 export const generateStaticParams = () => slugParams(getAllProducts(), (product) => product.slug);
 
+async function getBrandLabel(idOrSlug: string) {
+	"use cache";
+	tagKinds("brand");
+	cacheUntil();
+	const brand = await commerce.brandGet({ idOrSlug });
+	return brand?.active ? { name: brand.name, slug: brand.slug } : null;
+}
+
 const getProductPageData = async (slug: string) => {
 	"use cache";
 	tagKinds("store", "product", "review", "brand");
@@ -111,9 +119,7 @@ const getProductPageData = async (slug: string) => {
 			: Promise.resolve(null),
 	]);
 	// The SDK gives the product a brand id only; an inactive brand isn't shown.
-	const brand = product?.brandId
-		? await commerce.brandGet({ idOrSlug: product.brandId }).catch(() => null)
-		: null;
+	const brand = product?.brandId ? await getBrandLabel(product.brandId).catch(() => null) : null;
 
 	// The page shows prices: it lives until the product's next scheduled change (a sale starting or ending).
 	cacheUntil(nextChangeAtOf(product));
@@ -121,7 +127,7 @@ const getProductPageData = async (slug: string) => {
 		product,
 		reviews,
 		restockNotificationsEnabled,
-		brand: brand?.active ? { name: brand.name, slug: brand.slug } : null,
+		brand,
 	};
 };
 

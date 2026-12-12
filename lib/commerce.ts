@@ -89,12 +89,11 @@ export const commerce = Object.assign(client, {
 // Plain "use cache" (not "remote") so store settings can be part of the static
 // shell — remote-cached entries defer to request time and block prerendering
 // for everything that depends on them (metadata, <html lang>, nav links).
-export const meGetCached = async (token?: string) => {
+export const meGetCached = async () => {
 	"use cache";
 	tagKinds("store");
 	cacheUntil();
 
-	const commerce = Commerce({ token, endpoint, fetch: commerceFetch });
 	return commerce.meGet();
 };
 
@@ -187,6 +186,6 @@ const resolveSubdomainPublicUrl = async () => {
 	const {
 		store: { subdomain },
 		publicUrl,
-	} = await meGetCached(process.env.YNS_API_KEY);
+	} = await client.meGet();
 	return { subdomain, publicUrl };
 };
