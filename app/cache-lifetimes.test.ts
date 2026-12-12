@@ -14,8 +14,7 @@ const SOURCE_DIRS = ["app", "components", "lib"];
 const OWN_LIFETIME: Record<string, string> = {
 	// Search answers are not refreshed by a signal per query; they stay short-lived.
 	"app/search/page.tsx:getSearchFacets": 'cacheLife("minutes")',
-	"app/search/page.tsx:searchProducts": 'cacheLife("minutes")',
-	"app/search/page.tsx:SearchResults": 'cacheLife("minutes")',
+	"app/search/page.tsx:searchProducts": "Math.min(60, secondsUntil(nextChangeAtOf(result)))",
 	// The year in the footer: no store data, nothing to label.
 	"app/footer.tsx:getCopyrightYear": 'cacheLife("days")',
 };
@@ -36,8 +35,6 @@ const PRICE_FREE = new Set([
  * list without variants (`variants: "none"`) will do. A page of full products runs to megabytes.
  */
 const FULL_PRODUCT_LISTS: Record<string, string> = {
-	"app/search/page.tsx:searchProducts":
-		"The search JSON-LD names each result's first variant by SKU for search tracking; cards carry no SKU.",
 	"app/collection/[slug]/page.tsx:getCollectionProducts":
 		"Only the collection's own endpoint resolves automatic collections and their sort order; it has no card view.",
 	"app/product/[slug]/related-products.tsx:getRelatedProducts":
@@ -183,6 +180,14 @@ describe("server-side downloads", () => {
 		const layout = sources.find((file) => file.path === "app/layout.tsx")?.text;
 		expect(layout).toBeDefined();
 		expect(layout).not.toMatch(/discountCode|sharedCouponCode|settings=\{(?:popup\}|me\.store\.settings)/);
+	});
+
+	test("ranked search has one published card read and no per-item requests", () => {
+		const source = sources.find((file) => file.path === "app/search/page.tsx")?.text ?? "";
+		const calls = callArguments(source, /commerce\.productCards\(/);
+		expect(calls).toHaveLength(1);
+		expect(calls[0]).toContain("active: true");
+		expect(source).not.toMatch(/\.product(?:ReviewsBrowse|Get)\(/);
 	});
 
 	test("the scan finds the source files", () => {

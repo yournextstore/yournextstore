@@ -16,6 +16,14 @@ type ProductGridProps = {
 	eagerFirstImage?: boolean;
 };
 
+async function getGridCards(limit: number) {
+	"use cache";
+	tagKinds("product");
+	const result = await commerce.productCards({ active: true, limit });
+	cacheUntil(nextChangeAtOf(result));
+	return result.data;
+}
+
 export async function ProductGrid({
 	title = "Featured Products",
 	description = "Handpicked favorites from our collection",
@@ -25,13 +33,7 @@ export async function ProductGrid({
 	viewAllHref = "/products",
 	eagerFirstImage = true,
 }: ProductGridProps) {
-	"use cache";
-	tagKinds("product");
-
-	const browsed = products ? null : await commerce.productCards({ active: true, limit });
-	const displayProducts = products ?? browsed?.data ?? [];
-	// Cards carry no `nextChangeAt` of their own: a browsed grid follows its list's, given products their own.
-	cacheUntil(nextChangeAtOf(browsed, ...displayProducts));
+	const displayProducts = products ?? (await getGridCards(limit));
 
 	return (
 		<section id="products" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { FollowSearchRedirect } from "@/components/search/follow-search-redirect";
 import { SearchPageInput, SearchPageInputFallback } from "@/components/search/search-page-input";
-import { cacheUntil } from "@/lib/cache-life";
+import { cacheUntil, nextChangeAtOf, secondsUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllCategories } from "@/lib/catalog-paths";
 import { commerce } from "@/lib/commerce";
@@ -62,8 +62,6 @@ function productHref(match: { slug: string; id: string; variantId: string }, dat
 	return `/product/${match.slug}${options ? `#${options}` : ""}`;
 }
 
-// One browse serves both the header count and the results grid: the second call with the
-// same arguments is a cache hit, not another API request.
 async function searchProducts({
 	q,
 	exact,
@@ -79,10 +77,9 @@ async function searchProducts({
 	filters: SearchFilters;
 }) {
 	"use cache";
-	tagKinds("product");
-	cacheLife("minutes");
+	tagKinds("product", "category", "brand");
 	const currentPage = Math.max(1, Number(page) || 1);
-	return commerce.productBrowse({
+	const result = await commerce.productCards({
 		query: q.trim(),
 		exact,
 		active: true,
@@ -91,27 +88,26 @@ async function searchProducts({
 		...sortToBrowseParams(sort),
 		...toBrowseFilters(filters),
 	});
+	cacheLife({ stale: 30, revalidate: Math.min(60, secondsUntil(nextChangeAtOf(result))), expire: 3600 });
+	return result;
 }
 
-async function SearchResults({
+function SearchResults({
+	result,
 	q,
 	exact,
 	page,
 	sort,
 	filters,
 }: {
+	result: SearchResult;
 	q: string;
 	exact: boolean;
 	page?: string;
 	sort: ReturnType<typeof getSortFromParams>;
 	filters: SearchFilters;
 }) {
-	"use cache";
-	tagKinds("product");
-	cacheLife("minutes");
-
 	const currentPage = Math.max(1, Number(page) || 1);
-	const result = await searchProducts({ q, exact, page, sort, filters });
 
 	const totalPages = Math.ceil(result.meta.count / PRODUCTS_PER_PAGE);
 
@@ -386,7 +382,7 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 	const relaxedQuery = result?.meta.relaxedQuery ?? null;
 	const exactHref = `/search?${new URLSearchParams({ q: query, exact: "1" })}`;
 
-	return query ? (
+	return query && result ? (
 		<>
 			<header className="pt-10 pb-8 sm:pt-14 sm:pb-12">
 				<div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -449,7 +445,7 @@ const SearchContent = async ({ searchParams }: { searchParams: SearchParams }) =
 						/>
 					</div>
 				</aside>
-				<SearchResults q={query} exact={exact} page={page} sort={sort} filters={filters} />
+				<SearchResults result={result} q={query} exact={exact} page={page} sort={sort} filters={filters} />
 			</div>
 		</>
 	) : (

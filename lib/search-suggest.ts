@@ -114,7 +114,7 @@ const listsOf = (body: Record<string, unknown>): SuggestionLists => ({
  * The platform answers them at `/_public/suggest` on this domain (`proxy.ts` forwards `/_public/*`
  * with the store), without a key: a plain GET the browser and the CDN can keep. Never a Server
  * Action, which is a POST nothing caches. Not the results page either: `/search` reads
- * `productBrowse` on the server. A platform that predates queries, categories, brands, prices,
+ * `productCards` on the server. A platform that predates queries, categories, brands, prices,
  * topics, the redirect's name or the fallback leaves them out, and the box shows the products alone.
  */
 export async function fetchSearchSuggestions(query: string): Promise<SearchSuggestions | null> {
