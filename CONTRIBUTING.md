@@ -18,7 +18,7 @@ This is a [Next.js App Router](https://nextjs.org/docs) project. If you're unfam
 
 What's YNS-specific:
 
-- **`lib/commerce.ts`** — Commerce Kit SDK client. All product/cart/checkout data goes through `commerce.productBrowse()`, `commerce.cartUpsert()`, etc.
+- **`lib/commerce.ts`** — Use published cards for grids and ranked search. Keep the shared `catalog` helpers for collections, suggestions and editorial lists. See [Storefront data](README.md#storefront-data).
 - **`lib/money.ts`** — `formatMoney()` for all price formatting
 - **`components/ui/`** — Shadcn UI primitives (Radix-based). Don't edit these directly — regenerate with `bunx shadcn@latest`
 - **Error handling** — use `safe-try`: `const [error, result] = await try_(...)`

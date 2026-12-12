@@ -98,7 +98,7 @@ view never runs the proxy.
 - Format prices with `formatMoney` from `lib/money.ts`
 - No manual `useMemo`/`useCallback`: the React Compiler memoizes components (`reactCompiler` in `next.config.ts`)
 - Show accepted payment methods with `PaymentMethods` from `components/payment-methods.tsx` (official marks from `commerce-kit/payment-icons`, keyed by Stripe payment method type, e.g. `blik`, `p24`, `apple_pay`). Never draw, type out or copy payment brand logos; render it from a Server Component
-- Search box suggestions come from the platform's keyless `GET /_public/suggest?q=…` (`fetchSearchSuggestions` in `lib/search-suggest.ts`), which the browser and the CDN cache. Never fetch them through a Server Action: an action is a POST that nothing caches, and Next runs one at a time per client. The `/search` results page is separate and reads `productBrowse` on the server
+- Search box suggestions come from the platform's keyless `GET /_public/suggest?q=…` (`fetchSearchSuggestions` in `lib/search-suggest.ts`), which the browser and the CDN cache. Never fetch them through a Server Action: an action is a POST that nothing caches, and Next runs one at a time per client. The `/search` results page is separate and reads `productCards({ active: true, query })` on the server
 - The `/search` page never shows a blank result. It shows what the API answers: `meta.correctedQuery` ("Showing results for", with a "Search instead for" link that adds `exact=1`), `meta.relaxedQuery` (some words found nothing), `meta.topic` (the store's heading over the results when `showHeading`), and `fallback` (popular products, categories, brands and topics) when nothing was found. Enter in the search box always goes to `/search?q=…`. The search box never ends empty either: a redirect rule's page shows as a "Go to …" row (through `/search?q=…`, so it is counted), and a query that found nothing shows the suggest answer's `fallback` (asked with `include=fallback`), whose products carry no `data-yns-item`
 - A store's redirect rule comes back as `meta.redirect`. `/search` follows it with `FollowSearchRedirect` (`components/search/follow-search-redirect.tsx`), never a server `redirect()`: its list mark (`data-yns-resolution="redirected"`) is how the platform counts the redirect. Map the target with `searchRedirectHref` (`lib/search-redirect.ts`), which refuses anything off this site
 - Cart writes (add, bundle, quantity, discount code) go through the `app/api/cart/*` route handlers via `app/cart/cart-api.ts`, never a Server Action: setting the `yns_cart` cookie in an action makes Next re-render the whole current page before the action answers, and Next runs one action at a time per client. `cart-api.ts` queues the writes so they land in order. The drawer's Checkout link stays clickable during a write; a click waits for it, then leaves
@@ -261,7 +261,7 @@ and lives until then:
 async function getListingPage(query: ListingQuery) {
   "use cache";
   tagKinds("product");
-  const result = await commerce.productBrowse({ active: true, ...query });
+  const result = await commerce.productCards({ ...query, active: true });
   cacheUntil(nextChangeAtOf(result)); // the earliest change of any listed price, a day at most
   return result;
 }
@@ -355,11 +355,15 @@ Prefer: named exports, `map`/`filter`/`reduce`, type inference, `as const`, temp
 
 ## Commerce Kit SDK
 
+- Start every theme from the shared reads in `lib/commerce.ts` and `lib/catalog-paths.ts`. Preserve the compatibility module until the pinned SDK supplies all new views.
+- Use `productCards({ active: true })` for grids and ranked search. Use `variantCards` for per-option rows, `productSearch` plus one visible card batch for custom variant ranking, and `productPaths` for static addresses. When the SDK supports `productList`, reserve summaries for links without selection or quick add.
+- Resolve categories from the shared tree. Read page content by ID. Use `catalog.collectionPage` for automatic rules and merchant order, `catalog.productRelatedCards` for suggestions and the shared link and teaser loaders for indexes. Keep full detail on the individual product page. Batch editorial IDs, restore the editor's order and use card review totals.
+- Keep settings server-side, carts private, `active: true` on public lists and `meta.nextChangeAt` on every enclosing price cache. Run the catalog checks in [Storefront data](README.md#storefront-data) when changing a fetch path.
+
 ```tsx
 // Product browsing
-const products = await commerce.productBrowse({
-  active: true, limit: 12, offset: 0,
-  // query: "search text", category: "id", tags: ["tag"]
+const products = await commerce.productCards({
+	active: true, limit: 12, offset: 0,
 });
 
 // Product details (accepts ID or slug)
@@ -377,14 +381,18 @@ const cart = await commerce.cartGet({ cartId });
 ```tsx
 // app/search/page.tsx
 import { cacheLife } from "next/cache";
+import { secondsUntil, nextChangeAtOf } from "@/lib/cache-life";
+import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { SearchResults } from "./search-results";
 
 // The data read is cached; the request-time searchParams never enter the cache scope.
 async function searchProducts(q: string) {
-  "use cache";
-  cacheLife("minutes");
-  return commerce.productBrowse({ query: q, active: true });
+	"use cache";
+	tagKinds("product", "brand", "category");
+	const page = await commerce.productCards({ query: q, active: true, limit: 12 });
+	cacheLife({ stale: 30, revalidate: Math.min(60, secondsUntil(nextChangeAtOf(page))), expire: 3600 });
+	return page;
 }
 
 // Results depend on the query, so the page renders in full per request: no skeleton, and a
