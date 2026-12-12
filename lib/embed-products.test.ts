@@ -3,15 +3,23 @@ import { Commerce } from "commerce-kit";
 import { embedProductIds, embedQueries } from "./embed-products";
 
 test("nested blocks share a canonical ID set without changing the source order", () => {
-	const ids = ["b", "a", "b"];
+	const a = "019e6ffb-eb22-76e8-bbd1-fb352898210a";
+	const b = "019e6ffb-eb22-76e8-bbd1-fb352898210b";
+	const c = "019e6ffb-eb22-76e8-bbd1-fb352898210c";
+	const ids = [b, a, b];
 	expect(
 		embedProductIds([
 			{ type: "productEmbed", attrs: { productIds: ids } },
-			{ type: "blockquote", content: [{ type: "productEmbed", attrs: { productIds: ["c", "a", null] } }] },
-			{ type: "paragraph", attrs: { productIds: ["d"] } },
+			{
+				type: "blockquote",
+				content: [
+					{ type: "productEmbed", attrs: { productIds: [c, a.toUpperCase(), null, "bad", a + "," + b] } },
+				],
+			},
+			{ type: "paragraph", attrs: { productIds: [crypto.randomUUID()] } },
 		]),
-	).toEqual(["a", "b", "c"]);
-	expect(ids).toEqual(["b", "a", "b"]);
+	).toEqual([a, b, c]);
+	expect(ids).toEqual([b, a, b]);
 });
 
 const catalog = () => {

@@ -35,7 +35,7 @@ export async function BlogProductEmbed({
 	const byId = await cards;
 	const instances = new Map<string, number>();
 	const products = productIds.flatMap((id) => {
-		const product = byId.get(id);
+		const product = byId.get(id.toLowerCase());
 		if (!product) return [];
 		const occurrence = (instances.get(id) ?? 0) + 1;
 		instances.set(id, occurrence);

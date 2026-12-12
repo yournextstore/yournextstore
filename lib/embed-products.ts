@@ -1,12 +1,15 @@
 import type { JSONContent } from "@tiptap/core";
 
+// A malformed ID would make the card endpoint reject every product in the shared batch.
+const productId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function embedProductIds(nodes: JSONContent[]): string[] {
 	const ids = new Set<string>();
 	const collect = (node: JSONContent) => {
 		const products: unknown = node.attrs?.productIds;
 		if (node.type === "productEmbed" && Array.isArray(products)) {
 			for (const id of products) {
-				if (typeof id === "string" && id.length > 0) ids.add(id);
+				if (typeof id === "string" && productId.test(id)) ids.add(id.toLowerCase());
 			}
 		}
 		for (const child of node.content ?? []) collect(child);
