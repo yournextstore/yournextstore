@@ -31,15 +31,6 @@ const PRICE_FREE = new Set([
 ]);
 
 /**
- * Reads that list full products, and why neither cards (`commerce.productCards`, about a quarter of the bytes) nor a
- * list without variants (`variants: "none"`) will do. A page of full products runs to megabytes.
- */
-const FULL_PRODUCT_LISTS: Record<string, string> = {
-	"app/product/[slug]/related-products.tsx:getRelatedProducts":
-		"The related products endpoint has no card view.",
-};
-
-/**
  * Files that call `fetch` on the server, and why. Store API reads go through the Commerce SDK, and a store photo is
  * read only by the image optimizer: a server fetch of one repeats on every instance and revalidation and downloads
  * the full original each time. Files that start with "use client" run in the browser and are not checked.
@@ -110,11 +101,8 @@ const callArguments = (body: string, callee: RegExp) =>
 		});
 
 const readsFullProductList = (read: CachedRead) =>
-	!(read.id in FULL_PRODUCT_LISTS) &&
-	(/commerce\s*\.(productRelated\(|request<APIProductsBrowseResult>)/.test(read.body) ||
-		callArguments(read.body, /commerce\s*\.productBrowse\(/).some(
-			(args) => !args.includes('variants: "none"'),
-		));
+	/commerce\s*\.(productRelated\(|request<APIProductsBrowseResult>)/.test(read.body) ||
+	callArguments(read.body, /commerce\s*\.productBrowse\(/).some((args) => !args.includes('variants: "none"'));
 
 const isClientFile = (text: string) => /^\s*["']use client["'];/.test(text);
 
@@ -162,14 +150,6 @@ describe("cached reads", () => {
 
 	test("a read that lists products reads cards or leaves the variants out", () => {
 		expect(idsOf(reads.filter(readsFullProductList))).toEqual([]);
-	});
-
-	test("a read allowed to list full products is on the list because it still does", () => {
-		const stale = Object.keys(FULL_PRODUCT_LISTS).filter((id) => {
-			const read = reads.find((candidate) => candidate.id === id);
-			return !read || !readsFullProductList({ id: "app/unlisted.tsx:read", body: read.body });
-		});
-		expect(stale).toEqual([]);
 	});
 });
 
