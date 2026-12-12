@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { getAllProducts, slugParams } from "@/lib/catalog-paths";
+import { getPrerenderProducts, slugParams } from "@/lib/catalog-paths";
 import { commerce, meGetCached, productGetCached } from "@/lib/commerce";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { apiStructuredData, buildProductBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
@@ -95,7 +95,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 // Every known address prerenders in full; one added later renders on its first visit (lib/catalog-paths.ts).
-export const generateStaticParams = () => slugParams(getAllProducts(), (product) => product.slug);
+export const generateStaticParams = () => slugParams(getPrerenderProducts(), (product) => product.slug);
 
 async function getBrandLabel(idOrSlug: string) {
 	"use cache";

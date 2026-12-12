@@ -51,11 +51,19 @@ export async function browseAll<T>(
 
 const later = (date: string, other: string) => (Date.parse(other) > Date.parse(date) ? other : date);
 
-export async function getAllProducts() {
+async function getProductPathPage(page: { limit: number; offset: number }) {
 	"use cache";
 	tagKinds("product");
 	cacheUntil();
-	const products = await browseAll((page) => commerce.productPaths(page), MAX_PRODUCTS);
+	return commerce.productPaths(page);
+}
+
+export async function getPrerenderProducts() {
+	return browseAll(getProductPathPage, MAX_PRERENDERED);
+}
+
+export async function getAllProducts() {
+	const products = await browseAll(getProductPathPage, MAX_PRODUCTS);
 	return products.map((p) => ({
 		slug: p.slug,
 		updatedAt: p.updatedAt,
