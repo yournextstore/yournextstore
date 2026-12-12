@@ -35,8 +35,6 @@ const PRICE_FREE = new Set([
  * list without variants (`variants: "none"`) will do. A page of full products runs to megabytes.
  */
 const FULL_PRODUCT_LISTS: Record<string, string> = {
-	"app/collection/[slug]/page.tsx:getCollectionProducts":
-		"Only the collection's own endpoint resolves automatic collections and their sort order; it has no card view.",
 	"app/product/[slug]/related-products.tsx:getRelatedProducts":
 		"The related products endpoint has no card view.",
 };
@@ -57,7 +55,7 @@ const SERVER_FETCH: Record<string, string> = {
 };
 
 const PRODUCT_READ =
-	/commerce\.(productGet|productBrowse|productCards|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
+	/catalog\.(collectionPage|productRelatedCards)\(|commerce\.(productGet|productBrowse|productCards|productRelated)\(|commerce\.request<APIProductsBrowseResult>|productGetCached\(/;
 
 const sourceFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>

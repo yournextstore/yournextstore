@@ -1,4 +1,3 @@
-import type { APICollectionGetByIdResult, APIProductsBrowseResult } from "commerce-kit";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { try_ } from "safe-try";
@@ -16,7 +15,8 @@ import {
 import { cacheFallback, cacheUntil, nextChangeAtOf } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllCollections, slugParams } from "@/lib/catalog-paths";
-import { commerce, getStoreSeo } from "@/lib/commerce";
+import { catalog, getStoreSeo } from "@/lib/commerce";
+import type { CollectionHeader as Collection } from "@/lib/compact-catalog";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { apiStructuredData, buildCollectionBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
 import { markdownAlternate } from "@/lib/markdown";
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 	tagKinds("store", "collection");
 	cacheUntil();
 	const { slug } = await params;
-	const collection = await getCollectionData(slug);
+	const collection = (await getCollectionData(slug))?.collection;
 
 	if (!collection) {
 		return { title: "Collection Not Found", robots: { index: false, follow: true } };
@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 	};
 }
 
-function CollectionHeader({ collection }: { collection: APICollectionGetByIdResult }) {
+function CollectionHeader({ collection }: { collection: Collection }) {
 	return (
 		<section className="relative overflow-hidden bg-secondary/30">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -101,32 +101,6 @@ function CollectionHeader({ collection }: { collection: APICollectionGetByIdResu
 	);
 }
 
-// The platform resolves the collection: a hand-picked one from its members, an automatic one from its rule, both in
-// the sort order the merchant set on it. The page has no pagination, so it renders one page; 100 is the API's max.
-async function getCollectionProducts(collection: APICollectionGetByIdResult) {
-	"use cache";
-	tagKinds("collection", "product");
-	const products = await commerce.request<APIProductsBrowseResult>(
-		`/collections/${encodeURIComponent(collection.slug)}/products`,
-		{ query: { limit: COLLECTION_PRODUCTS_LIMIT } },
-	);
-	cacheUntil(nextChangeAtOf(products));
-	return products.data;
-}
-
-async function CollectionProducts({ collection }: { collection: APICollectionGetByIdResult }) {
-	const products = await getCollectionProducts(collection);
-
-	return (
-		<ProductGrid
-			title={`${collection.name} Collection`}
-			description={`${products.length} products`}
-			products={products}
-			showViewAll={false}
-		/>
-	);
-}
-
 // Every known address prerenders in full; one added later renders on its first visit (lib/catalog-paths.ts).
 export const generateStaticParams = () => slugParams(getAllCollections(), (collection) => collection.slug);
 
@@ -134,13 +108,13 @@ export const generateStaticParams = () => slugParams(getAllCollections(), (colle
 // branches never run and an unknown slug answers 200 with the error page.
 const getCollectionData = async (slug: string) => {
 	"use cache";
-	tagKinds("collection");
-	const [error, collection] = await try_(commerce.collectionGet({ idOrSlug: slug }));
-	if (error) {
+	tagKinds("collection", "product", "review");
+	const [error, collection] = await try_(catalog.collectionPage(slug, COLLECTION_PRODUCTS_LIMIT));
+	if (error || !collection) {
 		cacheFallback();
 		return null;
 	}
-	cacheUntil();
+	cacheUntil(nextChangeAtOf(collection));
 	return collection;
 };
 
@@ -160,13 +134,13 @@ export default function CollectionPage(props: Parameters<typeof CollectionPageCo
 
 async function CollectionPageContent({ params }: { params: PageProps<"/collection/[slug]">["params"] }) {
 	const { slug } = await params;
-	const collection = await getCollectionData(slug);
+	const page = await getCollectionData(slug);
 
 	// NotFoundGuard answers the 404; throwing here, above any boundary, would drop the header and footer.
-	if (!collection) {
+	if (!page) {
 		return null;
 	}
-
+	const { collection, data: products } = page;
 	const collectionJsonLd = apiStructuredData(collection);
 
 	return (
@@ -187,7 +161,12 @@ async function CollectionPageContent({ params }: { params: PageProps<"/collectio
 				</Breadcrumb>
 			</div>
 			<CollectionHeader collection={collection} />
-			<CollectionProducts collection={collection} />
+			<ProductGrid
+				title={`${collection.name} Collection`}
+				description={`${products.length} products`}
+				products={products}
+				showViewAll={false}
+			/>
 		</>
 	);
 }

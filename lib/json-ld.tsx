@@ -48,7 +48,7 @@ export function buildProductBreadcrumbJsonLd(product: APIProductGetByIdResult): 
 }
 
 export function buildCollectionBreadcrumbJsonLd(
-	collection: APICollectionGetByIdResult,
+	collection: Pick<APICollectionGetByIdResult, "name">,
 ): Record<string, unknown> {
 	const baseUrl = getBaseUrl();
 
