@@ -84,7 +84,7 @@ export async function getAllCategories() {
 	"use cache";
 	tagKinds("category");
 	cacheUntil();
-	const categories = await browseAll((page) => commerce.categoriesBrowse({ active: true, ...page }));
+	const { data: categories } = await commerce.categoryTree();
 	const byId = new Map(categories.map((c) => [c.id, c] as const));
 	// Same path as the category canonical: ancestors from the root, at most 3 segments (app/category-default/[...slugs]).
 	const pathOf = (id: string, depth = 0): string[] => {
@@ -98,10 +98,11 @@ export async function getAllCategories() {
 		id: c.id,
 		name: c.name,
 		path: pathOf(c.id).join("/"),
+		slug: c.slug,
 		parentId: c.parentId,
 		image: c.image,
-		lastModified: c.updatedAt ?? c.createdAt,
-		hidden: isHiddenFromSearch(c),
+		lastModified: c.updatedAt,
+		hidden: c.noindex,
 	}));
 }
 

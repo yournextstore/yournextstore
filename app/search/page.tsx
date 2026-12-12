@@ -8,6 +8,7 @@ import { FollowSearchRedirect } from "@/components/search/follow-search-redirect
 import { SearchPageInput, SearchPageInputFallback } from "@/components/search/search-page-input";
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
+import { getAllCategories } from "@/lib/catalog-paths";
 import { commerce } from "@/lib/commerce";
 import { buildSearchResultsJsonLd, JsonLdScript } from "@/lib/json-ld";
 import { searchRedirectHref } from "@/lib/search-redirect";
@@ -36,7 +37,7 @@ async function getActiveCategories() {
 	"use cache";
 	tagKinds("category");
 	cacheUntil();
-	const { data } = await commerce.categoriesBrowse({ active: true, limit: 50 });
+	const data = await getAllCategories();
 	return data.filter((c) => !c.parentId).map((c) => ({ id: c.id, slug: c.slug, name: c.name }));
 }
 

@@ -48,9 +48,7 @@ export async function categoryMetadata(slugs: string[], page?: string): Promise<
 		return { title: "Category Not Found", robots: { index: false, follow: true } };
 	}
 
-	const canonicalPath = flattenParents(category as CategoryLike)
-		.map((c) => c.slug)
-		.join("/");
+	const { canonicalPath } = category;
 	const pageNum = listingPageNumber(page);
 	const later = pageNum > 1;
 	// A canonical the merchant set names the first page; a later page is its own address.
@@ -87,14 +85,22 @@ export async function categoryMetadata(slugs: string[], page?: string): Promise<
 // branches never run and an unknown slug answers 200 with the error page.
 const getCategoryData = async (slug: string) => {
 	"use cache";
-	tagKinds("category", "product");
-	const [error, category] = await try_(commerce.categoryGet({ idOrSlug: slug }));
-	if (error) {
+	tagKinds("category");
+	// The ID lookup omits the products and descendants embedded by a slug lookup.
+	// A category absent from the active tree can still be reachable by its own address.
+	const [treeError, categories] = await try_(getAllCategories());
+	const node = categories?.find((category) => category.slug === slug);
+	const [error, category] = await try_(commerce.categoryGet({ idOrSlug: node?.id ?? slug }));
+	if (error || !category?.active || category.slug !== slug) {
 		cacheFallback();
 		return null;
 	}
-	cacheUntil();
-	return category;
+	if (treeError) cacheFallback();
+	else cacheUntil();
+	const hierarchy = node ? [{ name: category.name, slug: category.slug }] : flattenParents(category);
+	const canonicalPath = node?.path ?? hierarchy.map((c) => c.slug).join("/");
+	const { id, name, image, seo, description, longDescription, active } = category;
+	return { id, name, image, seo, description, longDescription, active, canonicalPath, hierarchy };
 };
 
 /** Whether a category address leads nowhere: the check NotFoundGuard runs, while the view below renders nothing. */
@@ -114,7 +120,7 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 		return null;
 	}
 
-	// All cached and independent: the category, its facets, the listing page and the category tree start together.
+	// The category content and breadcrumbs share one tree lookup.
 	const [category, facets, listingPage, categories] = await Promise.all([
 		getCategoryData(slug),
 		getFilterFacets(),
@@ -131,8 +137,7 @@ export async function CategoryView({ slugs, filters }: { slugs: string[]; filter
 	// Category facet is hidden here (it's the page context), so don't count it.
 	const filtersAvailable = hasFacets(facets, { categories: false });
 
-	const hierarchy = flattenParents(category as CategoryLike);
-	const canonicalPath = hierarchy.map((c) => c.slug).join("/");
+	const { canonicalPath, hierarchy } = category;
 	const currentPath = slugs.join("/");
 	if (currentPath !== canonicalPath) {
 		permanentRedirect(`/category/${canonicalPath}`);
