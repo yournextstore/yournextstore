@@ -1,6 +1,7 @@
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { commerce, getCanonicalUrl, meGetCached } from "@/lib/commerce";
+import { getAllLegalPages } from "@/lib/catalog-paths";
+import { catalog, getCanonicalUrl, meGetCached } from "@/lib/commerce";
 import { richTextPlain, singleLine, truncateAtWord } from "@/lib/seo-text";
 
 const FEATURED_PRODUCTS = 30;
@@ -22,7 +23,7 @@ export async function GET() {
 // entry can't hold a Response, so this returns the text and GET wraps it.
 async function getLlmsTxt() {
 	"use cache";
-	tagKinds("store", "collection", "legal", "post");
+	tagKinds("store", "collection", "legal", "post", "product");
 	cacheUntil();
 
 	const baseUrl = getCanonicalUrl();
@@ -33,19 +34,11 @@ async function getLlmsTxt() {
 	const contactFormEnabled = me.store.settings?.enabledTools?.contactForm ?? false;
 
 	const [products, collections, legalPages, posts] = await Promise.all([
-		commerce
-			.productBrowse({
-				active: true,
-				limit: FEATURED_PRODUCTS,
-				orderBy: "createdAt",
-				orderDirection: "desc",
-				variants: "none",
-			})
-			.catch(() => ({ data: [] })),
-		commerce.collectionBrowse({ active: true, limit: FEATURED_COLLECTIONS }).catch(() => ({ data: [] })),
-		commerce.legalPageBrowse().catch(() => ({ data: [] })),
+		catalog.productExcerpts({ limit: FEATURED_PRODUCTS }).catch(() => ({ data: [] })),
+		catalog.collectionTeasers({ limit: FEATURED_COLLECTIONS }).catch(() => ({ data: [] })),
+		getAllLegalPages().catch(() => []),
 		blogEnabled
-			? commerce.postBrowse({ active: true, limit: FEATURED_POSTS }).catch(() => ({ data: [] }))
+			? catalog.postTeasers({ limit: FEATURED_POSTS }).catch(() => ({ data: [] }))
 			: Promise.resolve({ data: [] }),
 	]);
 
@@ -111,11 +104,11 @@ async function getLlmsTxt() {
 		sections.push("");
 	}
 
-	if (legalPages.data.length > 0) {
+	if (legalPages.length > 0) {
 		sections.push("## Policies");
 		sections.push("");
-		for (const p of legalPages.data) {
-			sections.push(`- [${p.label}](${baseUrl}/legal${p.href})`);
+		for (const p of legalPages) {
+			sections.push(`- [${p.label}](${baseUrl}/legal${p.path})`);
 		}
 		sections.push("");
 	}

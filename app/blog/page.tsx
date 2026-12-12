@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
-import { commerce, getCanonicalUrl, getStoreSeo } from "@/lib/commerce";
+import { catalog, getCanonicalUrl, getStoreSeo } from "@/lib/commerce";
 import { formatDate } from "@/lib/dates";
 import { JsonLdScript } from "@/lib/json-ld";
 import { isStoreToolEnabled } from "@/lib/store-tools";
@@ -60,7 +60,7 @@ async function BlogPageContent() {
 		return null;
 	}
 
-	const { data: posts } = await commerce.postBrowse({ active: true, limit: POSTS_LIMIT });
+	const { data: posts } = await catalog.postTeasers({ limit: POSTS_LIMIT });
 	const baseUrl = getCanonicalUrl();
 
 	const blogJsonLd = {

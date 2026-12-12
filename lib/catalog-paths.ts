@@ -126,7 +126,7 @@ export async function getAllPosts() {
 	"use cache";
 	tagKinds("post");
 	cacheUntil();
-	const posts = await browseAll((page) => commerce.postBrowse({ active: true, ...page }));
+	const posts = await browseAll((page) => catalog.postTeasers(page));
 	// A scheduled post is saved before it goes live, so its last change is the later of the two.
 	return posts.map((p) => ({
 		slug: p.slug,
