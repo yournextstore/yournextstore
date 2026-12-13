@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { FollowSearchRedirect } from "@/components/search/follow-search-redirect";
 import { SearchPageInput, SearchPageInputFallback } from "@/components/search/search-page-input";
-import { cacheUntil, nextChangeAtOf, secondsUntil } from "@/lib/cache-life";
+import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { getAllCategories } from "@/lib/catalog-paths";
 import { commerce } from "@/lib/commerce";
@@ -43,11 +42,8 @@ async function getActiveCategories() {
 
 // Every filter of the search with how many results each value would leave (YNS-6090). Counts are disjunctive: with a
 // value picked, the others in its group still say what switching would show. Null rather than failing the page when
-// the filters cannot be read.
+// the filters cannot be read. Not ISR-cached: free-text queries are unbounded cardinality.
 async function getSearchFacets({ q, exact, filters }: { q: string; exact: boolean; filters: SearchFilters }) {
-	"use cache";
-	tagKinds("product", "category", "brand");
-	cacheLife("minutes");
 	return commerce.productFilters({ query: q, exact, ...toBrowseFilters(filters) }).catch(() => null);
 }
 
@@ -62,6 +58,7 @@ function productHref(match: { slug: string; id: string; variantId: string }, dat
 	return `/product/${match.slug}${options ? `#${options}` : ""}`;
 }
 
+// Not ISR-cached: free-text search queries are unbounded cardinality and would churn ISR writes.
 async function searchProducts({
 	q,
 	exact,
@@ -76,10 +73,8 @@ async function searchProducts({
 	sort: ReturnType<typeof getSortFromParams>;
 	filters: SearchFilters;
 }) {
-	"use cache";
-	tagKinds("product", "category", "brand");
 	const currentPage = Math.max(1, Number(page) || 1);
-	const result = await commerce.productCards({
+	return commerce.productCards({
 		query: q.trim(),
 		exact,
 		active: true,
@@ -88,8 +83,6 @@ async function searchProducts({
 		...sortToBrowseParams(sort),
 		...toBrowseFilters(filters),
 	});
-	cacheLife({ stale: 30, revalidate: Math.min(60, secondsUntil(nextChangeAtOf(result))), expire: 3600 });
-	return result;
 }
 
 function SearchResults({

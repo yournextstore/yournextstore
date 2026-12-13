@@ -12,9 +12,6 @@ const SOURCE_DIRS = ["app", "components", "lib"];
 
 /** Reads that keep a lifetime of their own, and why. */
 const OWN_LIFETIME: Record<string, string> = {
-	// Search answers are not refreshed by a signal per query; they stay short-lived.
-	"app/search/page.tsx:getSearchFacets": 'cacheLife("minutes")',
-	"app/search/page.tsx:searchProducts": "Math.min(60, secondsUntil(nextChangeAtOf(result)))",
 	// The year in the footer: no store data, nothing to label.
 	"app/footer.tsx:getCopyrightYear": 'cacheLife("days")',
 };
