@@ -134,6 +134,14 @@ describe("cached reads", () => {
 		expect(idsOf(reads.filter(isUnlabelled))).toEqual([]);
 	});
 
+	test("review changes refresh both the product summary and the page that uses it", () => {
+		const detail = reads.find((read) => read.id === "lib/commerce.ts:productGetCached");
+		const page = reads.find((read) => read.id === "app/product/[slug]/page.tsx:getProductPageData");
+		const tags = [detail, page].map((read) => callArguments(read?.body ?? "", /tagKinds\(/).join());
+		expect(tags.every((kinds) => kinds.includes('"review"') && kinds.includes('"product"'))).toBe(true);
+		expect(detail?.body).toContain("tagProduct(product.id)");
+	});
+
 	test("every cached read takes its lifetime from cacheUntil", () => {
 		expect(idsOf(reads.filter(setsOwnLifetime))).toEqual([]);
 	});
@@ -168,6 +176,14 @@ describe("server-side downloads", () => {
 		expect(calls).toHaveLength(1);
 		expect(calls[0]).toContain("active: true");
 		expect(source).not.toMatch(/\.product(?:ReviewsBrowse|Get)\(/);
+	});
+
+	test("the product page uses one detail read and leaves list requests to the review helper", () => {
+		const page = reads.find((read) => read.id === "app/product/[slug]/page.tsx:getProductPageData");
+		const body = page?.body ?? "";
+		expect(callArguments(body, /productGetCached\(/)).toHaveLength(1);
+		expect(callArguments(body, /getProductReviews\(/)).toHaveLength(1);
+		expect(body).not.toMatch(/\.product(?:ReviewsBrowse|Get)\(/);
 	});
 
 	test("the scan finds the source files", () => {

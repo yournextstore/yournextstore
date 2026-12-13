@@ -26,6 +26,7 @@ import { commerce, meGetCached, productGetCached } from "@/lib/commerce";
 import { hiddenFromSearchMetadata } from "@/lib/hidden-from-search";
 import { apiStructuredData, buildProductBreadcrumbJsonLd, JsonLdScript } from "@/lib/json-ld";
 import { markdownAlternate } from "@/lib/markdown";
+import { getProductReviews } from "@/lib/product-reviews";
 import { productSeoFromPatterns } from "@/lib/seo-patterns";
 import { metaDescription } from "@/lib/seo-text";
 import { cn } from "@/lib/utils";
@@ -109,17 +110,13 @@ const getProductPageData = async (slug: string) => {
 	"use cache";
 	tagKinds("store", "product", "review", "brand");
 
-	const me = await meGetCached().catch(() => null);
+	const [me, product] = await Promise.all([meGetCached().catch(() => null), productGetCached(slug)]);
 	const reviewsEnabled = me?.store.settings?.enabledTools?.reviews ?? false;
 	const restockNotificationsEnabled = me?.store.settings?.enabledTools?.restockNotifications ?? false;
-	const [product, reviews] = await Promise.all([
-		productGetCached(slug),
-		reviewsEnabled
-			? commerce.productReviewsBrowse({ idOrSlug: slug }, { limit: 20 }).catch(() => null)
-			: Promise.resolve(null),
+	const [reviews, brand] = await Promise.all([
+		getProductReviews(commerce, slug, product, reviewsEnabled),
+		product?.brandId ? getBrandLabel(product.brandId).catch(() => null) : null,
 	]);
-	// The SDK gives the product a brand id only; an inactive brand isn't shown.
-	const brand = product?.brandId ? await getBrandLabel(product.brandId).catch(() => null) : null;
 
 	// The page shows prices: it lives until the product's next scheduled change (a sale starting or ending).
 	cacheUntil(nextChangeAtOf(product));

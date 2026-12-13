@@ -86,7 +86,7 @@ export const meGetCached = async () => {
 // lets a page answer 404. Cached on its own, so a page's metadata and body share one read.
 export const productGetCached = async (idOrSlug: string) => {
 	"use cache";
-	tagKinds("product");
+	tagKinds("product", "review", "store");
 	const [error, product] = await try_(commerce.productGet({ idOrSlug }));
 	if (error || !product) {
 		cacheFallback();
