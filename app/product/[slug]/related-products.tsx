@@ -7,7 +7,7 @@ import { commerce } from "@/lib/commerce";
 // order and leaves out the product itself and anything a shopper can't buy right now.
 async function getRelatedProducts(productId: string) {
 	"use cache";
-	tagKinds("product", "category", "review");
+	tagKinds("product", "category", "collection", "brand", "review");
 	const result = await commerce.productRelatedCards({ idOrSlug: productId, limit: 6 });
 	cacheUntil(nextChangeAtOf(result, ...result.data));
 	return result;
@@ -24,6 +24,7 @@ export async function RelatedProducts({ productId }: { productId: string }) {
 			title="You might also like"
 			description="More products to explore"
 			products={related.data}
+			requireQuickAddFlag
 			showViewAll={false}
 			eagerFirstImage={false}
 		/>

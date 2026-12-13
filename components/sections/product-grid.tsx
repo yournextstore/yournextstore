@@ -9,6 +9,7 @@ type ProductGridProps = {
 	title?: string;
 	description?: string;
 	products?: ProductCardProduct[];
+	requireQuickAddFlag?: boolean;
 	limit?: number;
 	showViewAll?: boolean;
 	viewAllHref?: string;
@@ -28,6 +29,7 @@ export async function ProductGrid({
 	title = "Featured Products",
 	description = "Handpicked favorites from our collection",
 	products,
+	requireQuickAddFlag,
 	limit = 6,
 	showViewAll = true,
 	viewAllHref = "/products",
@@ -55,7 +57,12 @@ export async function ProductGrid({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
 				{displayProducts.map((product, index) => (
-					<ProductCard key={product.id} product={product} priority={eagerFirstImage && index === 0} />
+					<ProductCard
+						key={product.id}
+						product={product}
+						priority={eagerFirstImage && index === 0}
+						requireQuickAddFlag={requireQuickAddFlag}
+					/>
 				))}
 			</div>
 

@@ -18,16 +18,27 @@ type FullProduct = NonNullable<APIProductGetByIdResult>;
 type CardProduct = APIProductCardsResult["data"][number];
 export type ProductCardProduct = BrowseProduct | CollectionProduct | FullProduct | CardProduct;
 
-/** A card variant says whether it can be bought; the other shapes carry the stock (null: not tracked). */
-const inStock = (variant: { available: boolean } | { stock: number | null }) =>
-	"available" in variant ? variant.available : variant.stock !== 0;
+function canQuickAdd(variant: { available: boolean } | { stock: number | null }, requireFlag: boolean) {
+	if (requireFlag) {
+		return (
+			"available" in variant &&
+			variant.available === true &&
+			"canQuickAdd" in variant &&
+			variant.canQuickAdd === true
+		);
+	}
+	return "available" in variant ? variant.available : variant.stock !== 0;
+}
 
 export async function ProductCard({
 	product,
+	requireQuickAddFlag = false,
 	priority = false,
 	listPosition,
 }: {
 	product: ProductCardProduct;
+	/** Related rows must also work against older platforms that cannot signal bundle eligibility. */
+	requireQuickAddFlag?: boolean;
 	priority?: boolean;
 	/**
 	 * The card's 1-based place in a tracked list (`data-yns-list`: search results, a category page). The platform
@@ -57,11 +68,11 @@ export async function ProductCard({
 
 	// Quick-add buys once, so it's only offered where a one-time purchase is allowed.
 	const oneTimeAllowed = !("subscriptionMode" in product) || product.subscriptionMode === "optional";
+	const onlyVariant = variants?.length === 1 ? variants[0] : null;
 	const singleVariant =
-		oneTimeAllowed && variants?.length === 1 && variants[0] && inStock(variants[0]) ? variants[0] : null;
+		oneTimeAllowed && onlyVariant && canQuickAdd(onlyVariant, requireQuickAddFlag) ? onlyVariant : null;
 
 	// A single-variant card deep-links to that variant; a bare link would show the product's default.
-	const onlyVariant = variants?.length === 1 ? variants[0] : null;
 	const variantSearch = (() => {
 		if (!onlyVariant || !("combinations" in onlyVariant) || onlyVariant.combinations.length === 0) {
 			return "";
