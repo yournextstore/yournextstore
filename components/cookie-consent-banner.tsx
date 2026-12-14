@@ -85,6 +85,7 @@ export const CookieSettingsLink = () => {
 		<button
 			type="button"
 			onClick={open}
+			data-yns-cookie-settings
 			className="text-sm text-muted-foreground hover:text-foreground transition-colors"
 		>
 			Cookie settings
