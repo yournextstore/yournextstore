@@ -2,6 +2,7 @@ import { cacheUntil } from "@/lib/cache-life";
 import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { isHiddenFromSearch } from "@/lib/hidden-from-search";
+import { isVideoUrl } from "@/lib/utils";
 
 // Every catalog address, for the sitemaps (lib/sitemaps.ts) and for `generateStaticParams`: known pages prerender completely
 // (no loading states), and an address added later renders on its first visit and is cached from then on.
@@ -21,7 +22,10 @@ export const PRODUCTS_PER_SITEMAP = 5000;
 /** Addresses of one kind a build prerenders. The rest render on their first visit and are cached from then on. */
 const MAX_PRERENDERED = 5000;
 
-/** A product's first images are its main ones. Listing every image made a 1,000-product catalogue's sitemap 10 MB. */
+/**
+ * A product's first photos are its main ones; its videos are not images and stay out of the sitemap. Listing every
+ * image made a 1,000-product catalogue's sitemap 10 MB.
+ */
 export const MAX_IMAGES_PER_PRODUCT = 5;
 
 /** Pages fetched at once after the first: big catalogue bodies can arrive corrupted under heavy parallel load (lib/commerce.ts). */
@@ -76,7 +80,7 @@ export async function getSitemapProducts(file: number) {
 	return products.map((p) => ({
 		slug: p.slug,
 		updatedAt: p.updatedAt,
-		images: p.images.slice(0, MAX_IMAGES_PER_PRODUCT),
+		images: p.images.filter((url) => !isVideoUrl(url)).slice(0, MAX_IMAGES_PER_PRODUCT),
 		hidden: isHiddenFromSearch(p),
 	}));
 }

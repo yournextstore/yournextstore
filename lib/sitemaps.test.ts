@@ -11,6 +11,7 @@ mock.module("@/lib/cache-tags", () => ({ ...cacheTags, tagKinds: () => {} }));
 
 const date = "2026-11-01T10:00:00.000Z";
 const latest = "2026-12-14T08:30:00.000Z";
+const cdn = "https://cdn.example/";
 
 const commerceModule = await import("@/lib/commerce");
 const requested: unknown[] = [];
@@ -26,21 +27,38 @@ mock.module("@/lib/commerce", () => ({
 				meta: { count: 1 },
 			};
 		},
+		// 12,001 products, of which the first page lists one shown and one hidden; the rest come back empty.
+		productPaths: async ({ offset }: { offset?: number }) => ({
+			data: offset
+				? []
+				: [
+						{
+							slug: "candle",
+							updatedAt: date,
+							images: [
+								"a.mp4",
+								"1.jpg?w=1&h=2",
+								"b.webm",
+								"2.jpg",
+								"3.jpg",
+								"4.jpg",
+								"c.mov",
+								"5.jpg",
+								"6.jpg",
+							].map((name) => `${cdn}${name}`),
+							seo: { noindex: false },
+						},
+						{ slug: "outlet-candle", updatedAt: date, images: [], seo: { noindex: true } },
+					],
+			meta: { count: 12_001 },
+		}),
 	},
 }));
 
-// What the Store API lists, as lib/catalog-paths.ts hands it on: one hidden entry of each kind, 12,001 products.
+// What the Store API lists, as lib/catalog-paths.ts hands it on: one hidden entry of each kind.
 const catalogPaths = await import("@/lib/catalog-paths");
 mock.module("@/lib/catalog-paths", () => ({
 	...catalogPaths,
-	getProductCount: async () => 12_001,
-	getSitemapProducts: async (file: number) =>
-		file === 0
-			? [
-					{ slug: "candle", updatedAt: date, images: ["https://cdn.example/a.jpg?w=1&h=2"], hidden: false },
-					{ slug: "outlet-candle", updatedAt: date, images: [], hidden: true },
-				]
-			: [],
 	getAllCollections: async () => [
 		{ slug: "gifts", lastModified: date, hidden: false },
 		{ slug: "press-samples", lastModified: date, hidden: true },
@@ -103,8 +121,9 @@ test("the home page is dated by the last changed product, read as one row", () =
 	]);
 });
 
-test("image addresses are escaped", () => {
-	expect(products).toContain(
-		"<image:image><image:loc>https://cdn.example/a.jpg?w=1&amp;h=2</image:loc></image:image>",
+test("a product lists its first five photos as images, escaped, and never its videos", () => {
+	const images = [...products.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map(([, url]) => url);
+	expect(images).toEqual(
+		["1.jpg?w=1&amp;h=2", "2.jpg", "3.jpg", "4.jpg", "5.jpg"].map((name) => `${cdn}${name}`),
 	);
 });
