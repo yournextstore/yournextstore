@@ -3,21 +3,20 @@ import { tagKinds } from "@/lib/cache-tags";
 import { commerce } from "@/lib/commerce";
 import { isHiddenFromSearch } from "@/lib/hidden-from-search";
 
-// Every catalog address, for app/sitemap.ts and for `generateStaticParams`: known pages prerender completely
+// Every catalog address, for the sitemaps (lib/sitemaps.ts) and for `generateStaticParams`: known pages prerender completely
 // (no loading states), and an address added later renders on its first visit and is cached from then on.
 
 /** The Store API's maximum page size; a larger `limit` fails validation (and a caught error reads as "no items"). */
 const PAGE_SIZE = 100;
 
-/** How many items of one kind are read; the rest would be missing from the sitemap. Products get their own ceiling. */
+/** How many items of one kind are read; the rest would be missing from the sitemap. Products get their own files. */
 const MAX_ITEMS = 5000;
 
 /**
- * Products read for the sitemap. A sitemap file may hold 50,000 URLs and 50 MB; with the image cap below a product
- * entry is a little over 1 KB, so this many fit, with room for the other kinds. A larger catalog needs its sitemap
- * split into several files; until then its products past this number are reached through links only.
+ * Products in one sitemap file. A file may hold 50,000 URLs and 50 MB, but one cache fill must finish within the
+ * build's prerender limit: 5,000 is 50 pages, the same ones the build already reads to prerender product pages.
  */
-const MAX_PRODUCTS = 25_000;
+export const PRODUCTS_PER_SITEMAP = 5000;
 
 /** Addresses of one kind a build prerenders. The rest render on their first visit and are cached from then on. */
 const MAX_PRERENDERED = 5000;
@@ -28,14 +27,18 @@ export const MAX_IMAGES_PER_PRODUCT = 5;
 /** Pages fetched at once after the first: big catalogue bodies can arrive corrupted under heavy parallel load (lib/commerce.ts). */
 const CONCURRENCY = 4;
 
-/** Every page of a browse endpoint, up to `maxItems`: the first one gives `meta.count`, the rest follow a few at a time. */
+/**
+ * Every page of a browse endpoint from `start`, up to `maxItems`: the first one gives `meta.count`, the rest follow a
+ * few at a time.
+ */
 export async function browseAll<T>(
 	browse: (page: { limit: number; offset: number }) => Promise<{ data: T[]; meta: { count: number } }>,
 	maxItems = MAX_ITEMS,
+	start = 0,
 ): Promise<T[]> {
-	const first = await browse({ limit: PAGE_SIZE, offset: 0 });
-	const pageCount = Math.ceil(Math.min(first.meta.count, maxItems) / PAGE_SIZE);
-	const offsets = Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => (i + 1) * PAGE_SIZE);
+	const first = await browse({ limit: PAGE_SIZE, offset: start });
+	const pageCount = Math.ceil((Math.min(first.meta.count, start + maxItems) - start) / PAGE_SIZE);
+	const offsets = Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => start + (i + 1) * PAGE_SIZE);
 	const batches = Array.from({ length: Math.ceil(offsets.length / CONCURRENCY) }, (_, i) =>
 		offsets.slice(i * CONCURRENCY, (i + 1) * CONCURRENCY),
 	);
@@ -62,8 +65,14 @@ export async function getPrerenderProducts() {
 	return browseAll(getProductPathPage, MAX_PRERENDERED);
 }
 
-export async function getAllProducts() {
-	const products = await browseAll(getProductPathPage, MAX_PRODUCTS);
+/** How many products the sitemap lists, from the first page every build reads anyway. */
+export async function getProductCount() {
+	return (await getProductPathPage({ limit: PAGE_SIZE, offset: 0 })).meta.count;
+}
+
+/** The products of sitemap file `file`, counted from 0; file 0 reads the same pages as `getPrerenderProducts`. */
+export async function getSitemapProducts(file: number) {
+	const products = await browseAll(getProductPathPage, PRODUCTS_PER_SITEMAP, file * PRODUCTS_PER_SITEMAP);
 	return products.map((p) => ({
 		slug: p.slug,
 		updatedAt: p.updatedAt,

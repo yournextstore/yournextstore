@@ -34,6 +34,21 @@ test("the read stops at its ceiling", async () => {
 	expect(await browseAll(raised.browse, 25_000)).toHaveLength(25_000);
 });
 
+test("a read can start past the first page", async () => {
+	const { browse, offsets } = endpoint(12_345);
+	const items = await browseAll(browse, 5000, 10_000);
+	expect(items).toHaveLength(2345);
+	expect(items[0]).toBe(10_000);
+	expect(offsets[0]).toBe(10_000);
+	expect(Math.max(...offsets)).toBe(12_300);
+});
+
+test("a read past the end is one empty request", async () => {
+	const { browse, offsets } = endpoint(37);
+	expect(await browseAll(browse, 5000, 5000)).toEqual([]);
+	expect(offsets).toEqual([5000]);
+});
+
 test("a small catalog is one request", async () => {
 	const { browse, offsets } = endpoint(37);
 	expect(await browseAll(browse, 25_000)).toHaveLength(37);

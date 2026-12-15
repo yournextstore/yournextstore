@@ -97,13 +97,20 @@ const callArguments = (body: string, callee: RegExp) =>
 			return end === -1 ? rest : rest.slice(0, end);
 		});
 
+// A raw request is compact only when its query names a compact view, such as `view: "paths"`.
+const COMPACT_VIEW_QUERY =
+	/^[^;]*?query:\s*\{[^}]*\bview:\s*["'](?:paths|card|links|teaser|excerpt|summary)["']/;
+
 const usesLegacyCatalogRead = (source: string) =>
 	/\.(productBrowse|productRelated|collectionBrowse|collectionGet|postBrowse|legalPageBrowse|categoriesBrowse)\s*(?:\?\.)?\s*\(/.test(
 		source,
 	) ||
-	/\.request<APIProductsBrowseResult>|\.request(?:<[^>]*>)?\s*\(\s*["'`]\/(?:products|collections(?:\/[^"'`]+\/products)?)(?:\?|["'`])/.test(
-		source,
-	);
+	/\.request<APIProductsBrowseResult>/.test(source) ||
+	[
+		...source.matchAll(
+			/\.request(?:<[^>]*>)?\s*\(\s*["'`]\/(?:products|collections(?:\/[^"'`]+\/products)?)(?:\?|["'`])/g,
+		),
+	].some((match) => !COMPACT_VIEW_QUERY.test(source.slice((match.index ?? 0) + match[0].length)));
 
 const isClientFile = (text: string) => /^\s*["']use client["'];/.test(text);
 
