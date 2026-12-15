@@ -36,6 +36,7 @@ const variant = {
 	omnibusPrice: null,
 	omnibusPriceGross: null,
 	images: [],
+	media: [],
 	combinations: [{ variantValue: { variantType: { label: "Size" }, value: "Extra Large" } }],
 };
 type Card = APIProductCardsResult["data"][number];
@@ -54,6 +55,7 @@ const card = (
 	categoryIds: [],
 	collections: [],
 	images: [],
+	media: [],
 	variants: [{ ...variant, id: slug, canQuickAdd }],
 });
 const nextChangeAt = "2027-01-01T12:00:00.000Z";
