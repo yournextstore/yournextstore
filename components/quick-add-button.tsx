@@ -4,7 +4,7 @@ import { ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { addToCart } from "@/app/cart/cart-api";
 import { useCart } from "@/app/cart/cart-context";
-import { itemKey, lineKey } from "@/app/cart/cart-math";
+import { lineKey, lineQuantity } from "@/app/cart/cart-math";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type QuickAddButtonProps = {
@@ -28,7 +28,7 @@ export function QuickAddButton({
 	variantImages,
 	product,
 }: QuickAddButtonProps) {
-	const { openCart, dispatch, syncCart, reconcile, startMutation } = useCart();
+	const { items, openCart, dispatch, syncCart, reconcile, startMutation } = useCart();
 
 	const handleClick = (e: React.MouseEvent) => {
 		e.preventDefault();
@@ -38,7 +38,7 @@ export function QuickAddButton({
 
 		// Instant local feedback OUTSIDE the transition, then REPLACE with the
 		// server-returned cart (never refetch — cartGet reads a replica that can lag the
-		// write). The transition keeps Checkout disabled until the write lands.
+		// write). A Checkout click waits for the write to land.
 		dispatch({
 			type: "ADD_ITEM",
 			item: {
@@ -57,9 +57,9 @@ export function QuickAddButton({
 			// The server clamps to available stock and still returns the cart — surface
 			// the failure instead of letting the optimistic item silently vanish.
 			const result = await addToCart(variantId, 1);
-			const line = result.cart?.lineItems.find((item) => itemKey(item) === lineKey(variantId));
-			if (result.success && result.cart && line) {
-				syncCart(result.cart);
+			if (result.success && result.cart) {
+				const key = lineKey(variantId);
+				syncCart(result.cart, { key, quantity: lineQuantity(items, key) + 1 });
 			} else {
 				await reconcile();
 				toast.error("This item is out of stock");

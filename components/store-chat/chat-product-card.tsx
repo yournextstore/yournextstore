@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { addToCart } from "@/app/cart/cart-api";
 import { useCart } from "@/app/cart/cart-context";
-import { itemKey, lineKey } from "@/app/cart/cart-math";
+import { lineKey, lineQuantity } from "@/app/cart/cart-math";
 import { useStoreConfig } from "@/components/store-config-provider";
 import { formatMoney } from "@/lib/money";
 import { displayPrice } from "@/lib/pricing";
@@ -57,7 +57,7 @@ export function ChatProductCard({
 	locale: string;
 }) {
 	const { taxBehavior } = useStoreConfig();
-	const { openCart, dispatch, syncCart, reconcile, startMutation } = useCart();
+	const { items, openCart, dispatch, syncCart, reconcile, startMutation } = useCart();
 	const [selectedVariantId, setSelectedVariantId] = useState(
 		product.variants.find((variant) => variant.inStock)?.id ?? product.variants[0]?.id,
 	);
@@ -81,7 +81,7 @@ export function ChatProductCard({
 		});
 		openCart();
 		// Same optimistic flow as QuickAddButton: instant local item, then replace with
-		// the server cart inside the transition that keeps Checkout disabled meanwhile.
+		// the server cart inside the transition a Checkout click waits for.
 		dispatch({
 			type: "ADD_ITEM",
 			item: {
@@ -103,9 +103,9 @@ export function ChatProductCard({
 
 		startMutation(async () => {
 			const result = await addToCart(selectedVariant.id, 1);
-			const line = result.cart?.lineItems.find((item) => itemKey(item) === lineKey(selectedVariant.id));
-			if (result.success && result.cart && line) {
-				syncCart(result.cart);
+			if (result.success && result.cart) {
+				const key = lineKey(selectedVariant.id);
+				syncCart(result.cart, { key, quantity: lineQuantity(items, key) + 1 });
 			} else {
 				await reconcile();
 				toast.error("This item is out of stock");

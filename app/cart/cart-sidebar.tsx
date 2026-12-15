@@ -4,7 +4,7 @@ import { Loader2, ShoppingBag } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { useCart } from "@/app/cart/cart-context";
 import { CartItem } from "@/app/cart/cart-item";
-import { itemKey } from "@/app/cart/cart-math";
+import { checkoutAfterWrite, itemKey } from "@/app/cart/cart-math";
 import { cartDiscountOf } from "@/app/cart/discount-code";
 import { DiscountCodeField } from "@/app/cart/discount-code-field";
 import { useStoreConfig } from "@/components/store-config-provider";
@@ -21,23 +21,21 @@ import {
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-// A click on a checkout link while a cart write is in flight waits for the write, then leaves:
+// A click on a checkout link while a cart write is in flight waits for all writes to succeed:
 // loading /checkout before the server has the item would show an empty cart. The links stay
 // clickable meanwhile; only the clicked one shows the wait.
-function useCheckoutAfterWrite(isMutating: boolean, itemCount: number) {
-	const [pending, setPending] = useState<{ link: string; href: string } | null>(null);
+function useCheckoutAfterWrite(isMutating: boolean, itemCount: number, failedWrites: number) {
+	const [pending, setPending] = useState<{ link: string; href: string; failedWrites: number } | null>(null);
 
 	useEffect(() => {
-		if (isMutating || !pending) {
-			return;
-		}
-		if (itemCount > 0) {
+		if (!pending) return;
+		const decision = checkoutAfterWrite(pending, { isMutating, itemCount, failedWrites });
+		if (decision === "leave") {
 			window.location.assign(pending.href);
-		} else {
-			// The write failed and left nothing to check out.
+		} else if (decision === "cancel") {
 			setPending(null);
 		}
-	}, [isMutating, pending, itemCount]);
+	}, [isMutating, pending, itemCount, failedWrites]);
 
 	useEffect(() => {
 		// Back from checkout restores this page from bfcache with the wait still showing.
@@ -55,7 +53,7 @@ function useCheckoutAfterWrite(isMutating: boolean, itemCount: number) {
 		onClick: (link: string) => (event: MouseEvent<HTMLAnchorElement>) => {
 			if (isMutating) {
 				event.preventDefault();
-				setPending({ link, href: event.currentTarget.href });
+				setPending({ link, href: event.currentTarget.href, failedWrites });
 			}
 		},
 	};
@@ -63,9 +61,9 @@ function useCheckoutAfterWrite(isMutating: boolean, itemCount: number) {
 
 export function CartSidebar() {
 	const { currency, locale, language, taxBehavior } = useStoreConfig();
-	const { cart, isOpen, closeCart, items, itemCount, subtotal, isMutating } = useCart();
+	const { cart, isOpen, closeCart, items, itemCount, subtotal, isMutating, failedWrites } = useCart();
 	const discount = cartDiscountOf(cart, taxBehavior);
-	const checkout = useCheckoutAfterWrite(isMutating, itemCount);
+	const checkout = useCheckoutAfterWrite(isMutating, itemCount, failedWrites);
 
 	// `?lang=` tells the platform which language version the shopper is leaving from, so the hosted
 	// checkout and everything after it (order, emails) speak it even for a cart made before the

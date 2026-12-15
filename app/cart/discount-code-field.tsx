@@ -4,19 +4,19 @@ import { Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { applyDiscountCode, removeDiscountCode } from "@/app/cart/cart-api";
 import { type Cart, useCart } from "@/app/cart/cart-context";
+import { itemKey, lineQuantity } from "@/app/cart/cart-math";
 import { appliedCouponOf } from "@/app/cart/discount-code";
 import { useStoreConfig } from "@/components/store-config-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 type DiscountMutationResult =
-	| { success: true; cart: Cart | null | undefined }
-	| { success: false; error: string };
+	{ success: true; cart: Cart | null | undefined } | { success: false; error: string };
 
 /** Cart-drawer discount-code field: 44px controls, 16px input, inline results. */
 export function DiscountCodeField() {
 	const { currency, locale } = useStoreConfig();
-	const { cart, itemCount, syncCart, reconcile, isMutating, startMutation } = useCart();
+	const { cart, itemCount, syncCart, reconcile, isMutating, startMutation, reportFailedWrite } = useCart();
 	const inputId = useId();
 	const messageId = useId();
 	const [code, setCode] = useState("");
@@ -30,17 +30,24 @@ export function DiscountCodeField() {
 			try {
 				const result = await mutation();
 				if (!result.success) {
+					reportFailedWrite();
 					setError(result.error);
 					return;
 				}
 				setError(null);
 				onSuccess();
 				if (result.cart) {
-					syncCart(result.cart);
+					// A coupon reprices the cart, but a stock adjustment also needs the shopper's review.
+					const { lineItems } = result.cart;
+					const changed = cart?.lineItems.find(
+						(line) => lineQuantity(lineItems, itemKey(line)) !== line.quantity,
+					);
+					syncCart(result.cart, changed && { key: itemKey(changed), quantity: changed.quantity });
 				} else {
 					await reconcile();
 				}
 			} catch {
+				reportFailedWrite();
 				setError("Something went wrong. Try again.");
 			}
 		});

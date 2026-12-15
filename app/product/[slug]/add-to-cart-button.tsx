@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { addToCart } from "@/app/cart/cart-api";
 import { useCart } from "@/app/cart/cart-context";
-import { itemKey, lineKey } from "@/app/cart/cart-math";
+import { lineKey, lineQuantity } from "@/app/cart/cart-math";
 import { GiftCardFields, giftCardProperties } from "@/app/product/[slug]/gift-card-fields";
 import { QuantitySelector } from "@/app/product/[slug]/quantity-selector";
 import { RestockNotify } from "@/app/product/[slug]/restock-notify";
@@ -180,7 +180,7 @@ export function AddToCartButton({
 		const addedQuantity = effectiveQuantity;
 		const properties = giftCardProperties(new FormData(e.currentTarget));
 		const key = lineKey(variantId, planId, properties);
-		const previousQuantity = items.find((item) => itemKey(item) === key)?.quantity ?? 0;
+		const previousQuantity = lineQuantity(items, key);
 
 		openCart();
 		setQuantity(1);
@@ -213,12 +213,8 @@ export function AddToCartButton({
 			// The server clamps line quantities to available stock and still responds
 			// with the updated cart — sync from the RETURNED cart; reconcile only on failure.
 			const result = await addToCart(variantId, addedQuantity, planId, properties);
-			const line = result.cart?.lineItems.find((item) => itemKey(item) === key);
-			if (result.success && result.cart && line) {
-				syncCart(result.cart);
-				if (line.quantity < previousQuantity + addedQuantity) {
-					toast.warning(`Only ${line.quantity} in stock — quantity adjusted`);
-				}
+			if (result.success && result.cart) {
+				syncCart(result.cart, { key, quantity: previousQuantity + addedQuantity });
 			} else {
 				await reconcile();
 				toast.error(result.error ?? "This item is out of stock");

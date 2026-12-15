@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
 	type Cart,
 	type CartAction,
@@ -9,6 +10,7 @@ import {
 	cartReducer,
 	getCartDisplaySubtotal,
 	getLineItemUnitPrice,
+	lineQuantity,
 } from "@/app/cart/cart-math";
 import { useStoreConfig } from "@/components/store-config-provider";
 
@@ -22,13 +24,16 @@ type CartContextValue = {
 	subtotal: bigint;
 	isOpen: boolean;
 	isMutating: boolean;
+	/** A pending checkout is valid only while this count stays unchanged. */
+	failedWrites: number;
+	reportFailedWrite: () => void;
 	cartId: string | null;
 	openCart: () => void;
 	closeCart: () => void;
 	/** Instant local mutation for optimistic feedback. */
 	dispatch: (action: CartAction) => void;
 	/** Replace local state with the server's authoritative cart (no-op on null). */
-	syncCart: (next: Cart | null) => void;
+	syncCart: (next: Cart | null, expected?: { key: string; quantity: number }) => void;
 	/** Refetch the authoritative cart from the server — call only when a write FAILED. */
 	reconcile: () => Promise<void>;
 	startMutation: (fn: () => void | Promise<void>) => void;
@@ -56,6 +61,8 @@ export function CartProvider({ children }: CartProviderProps) {
 	const { taxBehavior } = useStoreConfig();
 	const [isOpen, setIsOpen] = useState(false);
 	const [isMutating, startMutation] = useTransition();
+	const [failedWrites, setFailedWrites] = useState(0);
+	const reportFailedWrite = () => setFailedWrites((count) => count + 1);
 
 	// PLAIN state — no useOptimistic. `dispatch` applies the local mutation for instant
 	// feedback; `syncCart` replaces it with the server's authoritative cart. Because state
@@ -75,11 +82,18 @@ export function CartProvider({ children }: CartProviderProps) {
 		written.current = true;
 		setCart((prev) => cartReducer(prev, action));
 	};
-	const syncCart = (next: Cart | null) => {
-		if (next) {
-			written.current = true;
-			setCart(next);
-		}
+	const syncCart: CartContextValue["syncCart"] = (next, expected) => {
+		if (!next) return;
+		written.current = true;
+		setCart(next);
+		// A successful write can still return less stock than requested. Keep the server cart for review.
+		if (!expected) return;
+		const actual = lineQuantity(next.lineItems, expected.key);
+		if (actual === expected.quantity) return;
+		reportFailedWrite();
+		toast.warning(
+			actual > 0 ? `Quantity adjusted to ${actual}. Please review your cart.` : "This item is out of stock.",
+		);
 	};
 	const reconcile = async () => {
 		written.current = true;
@@ -87,6 +101,7 @@ export function CartProvider({ children }: CartProviderProps) {
 		await fetchCart()
 			.then(setCart)
 			.catch(() => undefined);
+		reportFailedWrite();
 	};
 
 	useEffect(() => {
@@ -137,6 +152,8 @@ export function CartProvider({ children }: CartProviderProps) {
 		subtotal,
 		isOpen,
 		isMutating,
+		failedWrites,
+		reportFailedWrite,
 		cartId,
 		openCart: () => setIsOpen(true),
 		closeCart: () => setIsOpen(false),

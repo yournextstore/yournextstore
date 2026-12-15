@@ -3,6 +3,7 @@ import {
 	type Cart,
 	type CartLineItem,
 	cartReducer,
+	checkoutAfterWrite,
 	getCartDisplaySubtotal,
 	getLineItemUnitPrice,
 	itemKey,
@@ -10,6 +11,7 @@ import {
 	lineKey,
 	lineOptions,
 	lineProperties,
+	lineQuantity,
 	planLabel,
 } from "@/app/cart/cart-math";
 
@@ -31,6 +33,28 @@ const lineItem = (
 		},
 	},
 	...extra,
+});
+
+test("pending checkout waits for all writes and needs a nonempty confirmed cart", () => {
+	const request = { failedWrites: 0 };
+	const cart = { isMutating: false, itemCount: 2, failedWrites: 0 };
+	expect(checkoutAfterWrite(request, { ...cart, isMutating: true })).toBe("wait");
+	expect(checkoutAfterWrite(request, { ...cart, itemCount: 0 })).toBe("cancel");
+	expect(checkoutAfterWrite(request, cart)).toBe("leave");
+});
+
+test("a failed or adjusted write cancels checkout even if other writes succeed, until a fresh click", () => {
+	const request = { failedWrites: 2 };
+	const cart = { isMutating: false, itemCount: 1, failedWrites: 3 };
+	expect(checkoutAfterWrite(request, { ...cart, isMutating: true })).toBe("cancel");
+	expect(checkoutAfterWrite(request, cart)).toBe("cancel");
+	expect(checkoutAfterWrite({ failedWrites: 3 }, cart)).toBe("leave");
+});
+
+test("stock adjustments compare the exact line and treat a removed line as zero", () => {
+	const plan = lineItem({}, { quantity: 3, subscriptionPlanId: "monthly" });
+	expect(lineQuantity([lineItem(), plan], itemKey(plan))).toBe(3);
+	expect(lineQuantity([plan], itemKey(lineItem()))).toBe(0);
 });
 
 test("getLineItemUnitPrice returns the variant price for regular products", () => {

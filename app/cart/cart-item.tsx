@@ -3,6 +3,7 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useTransition } from "react";
+import { toast } from "sonner";
 import { setCartQuantity } from "@/app/cart/cart-api";
 import { type Cart, type CartLineItem, getLineItemUnitPrice, useCart } from "@/app/cart/cart-context";
 import { itemKey, lineOptions, lineProperties, planLabel } from "@/app/cart/cart-math";
@@ -31,7 +32,7 @@ export function CartItem({ item }: CartItemProps) {
 
 	const targetQuantityRef = useRef<number | null>(null);
 	const sendQueueRef = useRef<Promise<void>>(Promise.resolve());
-	const latestCartRef = useRef<Cart | null>(null);
+	const latestCartRef = useRef<{ cart: Cart; quantity: number } | null>(null);
 	const sendFailedRef = useRef(false);
 
 	// Optimistic update + queued sync: rapid clicks collapse into the newest absolute
@@ -64,7 +65,7 @@ export function CartItem({ item }: CartItemProps) {
 					// Remember the newest server-returned cart so we can sync from it (never
 					// refetch — cartGet hits a read replica and can rebase stale).
 					if (res.success && res.cart) {
-						latestCartRef.current = res.cart;
+						latestCartRef.current = { cart: res.cart, quantity: latest };
 					} else {
 						sendFailedRef.current = true;
 					}
@@ -80,8 +81,10 @@ export function CartItem({ item }: CartItemProps) {
 					sendFailedRef.current = false;
 					latestCartRef.current = null;
 					await reconcile();
+					toast.error("Could not update the quantity. Please review your cart.");
 				} else if (latestCartRef.current) {
-					syncCart(latestCartRef.current);
+					const { cart, quantity } = latestCartRef.current;
+					syncCart(cart, { key: itemKey(item), quantity });
 					latestCartRef.current = null;
 				}
 			} finally {

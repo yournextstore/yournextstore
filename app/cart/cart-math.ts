@@ -97,6 +97,20 @@ export const lineKey = (
 export const itemKey = (item: CartLineItem) =>
 	lineKey(item.productVariant.id, item.subscriptionPlanId, item.properties);
 
+/** A removed line is confirmed by its absence. Plans and custom properties distinguish otherwise identical lines. */
+export const lineQuantity = (items: CartLineItem[], key: string) =>
+	items.find((item) => itemKey(item) === key)?.quantity ?? 0;
+
+/** A later successful write cannot undo a failure since the shopper clicked Checkout. */
+export function checkoutAfterWrite(
+	request: { failedWrites: number },
+	{ isMutating, itemCount, failedWrites }: { isMutating: boolean; itemCount: number; failedWrites: number },
+) {
+	if (request.failedWrites !== failedWrites) return "cancel";
+	if (isMutating) return "wait";
+	return itemCount > 0 ? "leave" : "cancel";
+}
+
 /** "100 ml" or "Oat / Bath": the options that tell two lines of one product apart. */
 export const lineOptions = (item: CartLineItem) =>
 	(item.productVariant.combinations ?? []).map(({ variantValue }) => variantValue.value).join(" / ");
