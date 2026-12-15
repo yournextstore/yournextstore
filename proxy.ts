@@ -88,6 +88,12 @@ const PAYNOW_WEBHOOK_PREFIX = "/api/paynow/";
 const EDGE_COUNTRY_HEADER = "x-vercel-ip-country";
 const SHOPPER_COUNTRY_HEADER = "x-yns-shopper-country";
 
+/**
+ * The Design preview: the sandbox address merchants see, and `localhost`, which Elliot's
+ * screenshots load inside the sandbox. Keep in step with the matcher below.
+ */
+const PREVIEW_HOST = /^(?:sb-[a-z0-9-]+\.vercel\.run|localhost)(?::\d+)?$/;
+
 export async function proxy(request: NextRequest) {
 	// Platform-owned scripts under /_public/ — forwarded verbatim (plus the store, so the
 	// platform can generate per-store responses) and served by the platform. Which paths are
@@ -172,6 +178,15 @@ export async function proxy(request: NextRequest) {
 		return NextResponse.rewrite(new URL(`/${subdomain}${markdownRoute}`, publicUrl));
 	}
 
+	// The Design preview is `next dev` in the store's sandbox. The platform's change signal reaches
+	// only the published store, so its cached store data would stay a day old after every catalog
+	// edit. Under `next dev`, a `no-cache` request skips `"use cache"` and reads the data fresh.
+	if (PREVIEW_HOST.test(request.headers.get("host") ?? "")) {
+		const headers = new Headers(request.headers);
+		headers.set("cache-control", "no-cache");
+		return NextResponse.next({ request: { headers } });
+	}
+
 	return NextResponse.next();
 }
 
@@ -218,5 +233,8 @@ export const config = {
 			source: "/:lang([a-z]{2})?/:kind(product|collection|blog)/:slug",
 			has: [{ type: "header", key: "accept", value: ".*text/(?:markdown|plain).*" }],
 		},
+		// Every page of the Design preview, never the published store: see the end of `proxy`.
+		{ source: "/((?!_next/).*)", has: [{ type: "host", value: "sb-[a-z0-9-]+\\.vercel\\.run" }] },
+		{ source: "/((?!_next/).*)", has: [{ type: "host", value: "localhost" }] },
 	],
 };

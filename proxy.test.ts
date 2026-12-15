@@ -204,3 +204,41 @@ test("hands the cookies page to the platform, which renders it for this store", 
 	const response = await get("/cookies?lang=de");
 	expect(response.headers.get("x-middleware-rewrite")).toBe("https://yns.cx/acme/cookies?lang=de&auth=0");
 });
+
+const PREVIEW = "sb-4f2kq9xz.vercel.run";
+
+test("runs on every page of the Design preview, and on no store host", () => {
+	const runs = (url: string, host: string) =>
+		unstable_doesMiddlewareMatch({ config, url, headers: { host, accept: BROWSER } });
+
+	expect(runs("/", PREVIEW)).toBe(true);
+	expect(runs("/collection/body-soaps", PREVIEW)).toBe(true);
+	expect(runs("/_next/static/chunks/main.js", PREVIEW)).toBe(false);
+	expect(runs("/collection/body-soaps", "localhost:3000")).toBe(true);
+
+	expect(runs("/collection/body-soaps", "acme.example")).toBe(false);
+	expect(runs("/collection/body-soaps", "acme.vercel.app")).toBe(false);
+});
+
+test("has the Design preview read store data fresh, and leaves the published store cached", async () => {
+	const preview = await proxy(
+		new NextRequest(`https://${PREVIEW}/collection/body-soaps`, { headers: { host: PREVIEW } }),
+	);
+	expect(forwardedValue(preview, "cache-control")).toBe("no-cache");
+
+	const screenshot = await proxy(
+		new NextRequest("http://localhost:3000/collection/body-soaps", { headers: { host: "localhost:3000" } }),
+	);
+	expect(forwardedValue(screenshot, "cache-control")).toBe("no-cache");
+
+	const store = await get("/collection/body-soaps");
+	expect(forwardedValue(store, "cache-control")).toBeNull();
+});
+
+test("still forwards checkout from the Design preview to the platform", async () => {
+	const response = await proxy(
+		new NextRequest(`https://${PREVIEW}/checkout/payment`, { headers: { host: PREVIEW } }),
+	);
+
+	expect(response.headers.get("x-middleware-rewrite")).toBe("https://yns.cx/acme/checkout/payment?auth=0");
+});
