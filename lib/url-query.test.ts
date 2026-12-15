@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { variantHash, variantQueryOf, watchHistory } from "@/lib/url-query";
+import { variantHash, variantHashFor, variantQueryOf, watchHistory } from "@/lib/url-query";
 
 test("history writes update the address immediately and notify after React's commit", async () => {
 	const events: string[] = [];
@@ -52,4 +52,21 @@ test("what the page writes reads back the same, spaces and accents included", ()
 
 test("no chosen option writes no # at all", () => {
 	expect(variantHash(new URLSearchParams())).toBe("");
+});
+
+test("cart links restore every option, including spaces, accents and separators", () => {
+	const hash = variantHashFor([
+		{ variantValue: { variantType: { label: "Colour" }, value: "Grün & Blue" } },
+		{ variantValue: { variantType: { label: "US size" }, value: "M/L" } },
+	]);
+	expect(chosen(hash, "")).toEqual({ Colour: "Grün & Blue", "US size": "M/L" });
+});
+
+test("cart links omit the hash for missing, incomplete or ambiguous options", () => {
+	const size = { variantValue: { variantType: { label: "Size" }, value: "M" } };
+	expect(variantHashFor()).toBe("");
+	expect(variantHashFor([])).toBe("");
+	expect(variantHashFor([size, { variantValue: { value: "Blue" } }])).toBe("");
+	expect(variantHashFor([size, { variantValue: { variantType: { label: " " }, value: "Blue" } }])).toBe("");
+	expect(variantHashFor([size, size])).toBe("");
 });

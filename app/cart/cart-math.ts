@@ -17,7 +17,7 @@ export type CartLineItem = {
 		priceGross?: string | null;
 		images: string[];
 		/** The option values this variant stands for; empty for a product without options. */
-		combinations?: { variantValue: { value: string } }[];
+		combinations?: { variantValue: { value: string; variantType?: { label: string } } }[];
 		product: {
 			id: string;
 			name: string;

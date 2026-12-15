@@ -9,6 +9,7 @@ import { type Cart, type CartLineItem, getLineItemUnitPrice, useCart } from "@/a
 import { itemKey, lineOptions, lineProperties, planLabel } from "@/app/cart/cart-math";
 import { useStoreConfig } from "@/components/store-config-provider";
 import { formatMoney } from "@/lib/money";
+import { variantHashFor } from "@/lib/url-query";
 import { cn, getProductThumbnail } from "@/lib/utils";
 import { YNSMedia } from "@/lib/yns-media";
 
@@ -23,6 +24,7 @@ export function CartItem({ item }: CartItemProps) {
 
 	const { productVariant, quantity } = item;
 	const { product } = productVariant;
+	const productHref = `/product/${product.slug}${variantHashFor(productVariant.combinations)}`;
 	const options = lineOptions(item);
 	const properties = lineProperties(item, locale);
 
@@ -113,7 +115,7 @@ export function CartItem({ item }: CartItemProps) {
 		<div className="flex gap-3 py-4">
 			{/* Product Image */}
 			<Link
-				href={`/product/${product.slug}`}
+				href={productHref}
 				onClick={closeCart}
 				className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-secondary"
 			>
@@ -125,7 +127,7 @@ export function CartItem({ item }: CartItemProps) {
 				<div className="flex items-start justify-between gap-2">
 					<div className="min-w-0 space-y-1">
 						<Link
-							href={`/product/${product.slug}`}
+							href={productHref}
 							onClick={closeCart}
 							className="text-sm font-medium leading-tight text-foreground hover:underline line-clamp-2"
 						>

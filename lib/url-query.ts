@@ -46,6 +46,20 @@ export const variantQueryOf = (hash: string, search: string) =>
 /** The variant part of a product address: `#Colour=Black&Size=M`, or nothing when no option is chosen. */
 export const variantHash = (params: URLSearchParams) => (params.size > 0 ? `#${params.toString()}` : "");
 
+/** Never link to a partial selection. Missing or duplicate labels can open a different variant. */
+export function variantHashFor(
+	combinations: readonly { variantValue: { value: string; variantType?: { label: string } } }[] = [],
+) {
+	const params = new URLSearchParams();
+	const complete = combinations.every(({ variantValue }) => {
+		const label = variantValue.variantType?.label;
+		if (!label?.trim() || params.has(label)) return false;
+		params.set(label, variantValue.value);
+		return true;
+	});
+	return complete ? variantHash(params) : "";
+}
+
 /**
  * The chosen variant read from the address in the browser, like `useUrlQuery`. Search engines treat every query
  * string as a separate address to crawl and drop everything after `#`, so the choice lives after `#`.
