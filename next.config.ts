@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
 		// The build host can override both with NEXT_BUILD_WORKERS and NEXT_BUILD_PAGE_CONCURRENCY.
 		cpus: positiveIntOr(process.env.NEXT_BUILD_WORKERS, 4),
 		staticGenerationMaxConcurrency: positiveIntOr(process.env.NEXT_BUILD_PAGE_CONCURRENCY, 8),
+		// A worker that runs out of pages takes some from a busy one; the two limits above still cap API calls.
+		staticGenerationAdaptive: true,
 	},
 	images: {
 		// Blob media URLs carry a random suffix, so a new photo is a new URL: optimized copies can live a year instead
