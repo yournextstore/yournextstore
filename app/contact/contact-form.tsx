@@ -1,11 +1,14 @@
 "use client";
 
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { sendContactMessage } from "@/app/contact/action";
 
 export function ContactForm() {
 	const [state, action, isPending] = useActionState(sendContactMessage, null);
+	// React resets uncontrolled fields whenever the action resolves, even on a validation or delivery error.
+	const [email, setEmail] = useState("");
+	const [message, setMessage] = useState("");
 
 	if (state?.success) {
 		return (
@@ -29,6 +32,9 @@ export function ContactForm() {
 					id="contact-email"
 					type="email"
 					name="email"
+					value={email}
+					onChange={(event) => setEmail(event.currentTarget.value)}
+					readOnly={isPending}
 					placeholder="your@email.com"
 					required
 					className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-4 text-foreground outline-none transition-all placeholder:text-muted-foreground/60 focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10"
@@ -41,6 +47,9 @@ export function ContactForm() {
 				<textarea
 					id="contact-message"
 					name="message"
+					value={message}
+					onChange={(event) => setMessage(event.currentTarget.value)}
+					readOnly={isPending}
 					placeholder="How can we help?"
 					required
 					rows={6}
@@ -55,7 +64,11 @@ export function ContactForm() {
 				{isPending ? "Sending…" : "Send message"}
 				{!isPending && <ArrowRightIcon className="h-4 w-4" />}
 			</button>
-			{state?.error && <p className="text-sm text-red-500">{state.error}</p>}
+			{state?.error && (
+				<p role="alert" className="text-sm text-destructive">
+					{state.error}
+				</p>
+			)}
 		</form>
 	);
 }

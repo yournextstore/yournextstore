@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 
 process.env.YNS_API_KEY ??= "test-key";
 const bot = { isBot: false };
@@ -50,6 +50,20 @@ test("sendContactMessage sends a person's message", async () => {
 	const result = await sendContactMessage(null, form({ email: "a@b.co", message: "Hi" }));
 	expect(result?.success).toBe(true);
 	expect(contactMessageCreate).toHaveBeenCalledWith({ email: "a@b.co", message: "Hi" });
+});
+
+test("a delivery error lets the shopper retry the same draft", async () => {
+	const draft = { email: "a@b.co", message: "Question\nwith details" };
+	contactMessageCreate.mockClear();
+	contactMessageCreate.mockRejectedValueOnce(new Error("Simulated delivery failure"));
+	const log = spyOn(console, "error").mockImplementation(() => {});
+	const failure = await sendContactMessage(null, form(draft)).finally(() => log.mockRestore());
+	expect(failure?.success).toBe(false);
+	expect(failure?.error).toContain("try again");
+	const retry = await sendContactMessage(failure, form(draft));
+	expect(retry?.success).toBe(true);
+	expect(contactMessageCreate).toHaveBeenCalledTimes(2);
+	expect(contactMessageCreate).toHaveBeenLastCalledWith(draft);
 });
 
 test("the popup code is private until a consenting person submits the popup", async () => {
