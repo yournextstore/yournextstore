@@ -1,5 +1,22 @@
 import { expect, test } from "bun:test";
-import { variantHash, variantQueryOf } from "@/lib/url-query";
+import { variantHash, variantQueryOf, watchHistory } from "@/lib/url-query";
+
+test("history writes update the address immediately and notify after React's commit", async () => {
+	const events: string[] = [];
+	const history = {
+		pushState: () => events.push("push"),
+		replaceState: () => events.push("replace"),
+	};
+	watchHistory(history, () => events.push("notify"));
+	history.pushState();
+	expect(events).toEqual(["push"]);
+	await Promise.resolve();
+	expect(events).toEqual(["push", "notify"]);
+	history.replaceState();
+	expect(events).toEqual(["push", "notify", "replace"]);
+	await Promise.resolve();
+	expect(events).toEqual(["push", "notify", "replace", "notify"]);
+});
 
 const chosen = (hash: string, search: string) =>
 	Object.fromEntries(new URLSearchParams(variantQueryOf(hash, search)));

@@ -6,23 +6,24 @@ const URL_CHANGE = "yns:url-change";
 
 let watchingHistory = false;
 
-/** Wraps `history.pushState`/`replaceState` once, so every address change (Next's navigations included) is announced. */
-const watchHistory = () => {
-	if (watchingHistory) return;
-	watchingHistory = true;
-	const { pushState, replaceState } = window.history;
-	window.history.pushState = function ynsPushState(...args) {
+/** Next writes history in a React insertion effect. Change the address immediately, then notify after the commit. */
+export function watchHistory(history: Pick<History, "pushState" | "replaceState">, notify: () => void) {
+	const { pushState, replaceState } = history;
+	history.pushState = function ynsPushState(...args) {
 		pushState.apply(this, args);
-		window.dispatchEvent(new Event(URL_CHANGE));
+		queueMicrotask(notify);
 	};
-	window.history.replaceState = function ynsReplaceState(...args) {
+	history.replaceState = function ynsReplaceState(...args) {
 		replaceState.apply(this, args);
-		window.dispatchEvent(new Event(URL_CHANGE));
+		queueMicrotask(notify);
 	};
-};
+}
 
 const subscribe = (notify: () => void) => {
-	watchHistory();
+	if (!watchingHistory) {
+		watchHistory(window.history, () => window.dispatchEvent(new Event(URL_CHANGE)));
+		watchingHistory = true;
+	}
 	window.addEventListener("popstate", notify);
 	// An address typed or pasted with a new `#…` on the same page changes nothing but the hash.
 	window.addEventListener("hashchange", notify);
