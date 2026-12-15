@@ -269,7 +269,7 @@ export function AddToCartButton({
 				)}
 			</div>
 
-			{variants.length > 1 && <VariantSelector variants={variants} />}
+			{variants.length > 1 && <VariantSelector variants={variants} selectedVariant={selectedVariant} />}
 
 			{purchasable ? (
 				<>
