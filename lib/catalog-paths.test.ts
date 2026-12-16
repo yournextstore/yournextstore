@@ -3,7 +3,9 @@ import { expect, test } from "bun:test";
 // lib/commerce asserts YNS_API_KEY at import time — stub it before the dynamic import.
 process.env.YNS_API_KEY ??= "test-key";
 
-const { browseAll, slugParams, PLACEHOLDER_SLUG } = await import("@/lib/catalog-paths");
+const { browseAll, slugParams, PLACEHOLDER_SLUG, prerenderedCategoryPaths } = await import(
+	"@/lib/catalog-paths"
+);
 
 /** A browse endpoint over `count` numbered items, recording the offsets it was asked for. */
 const endpoint = (count: number) => {
@@ -67,4 +69,19 @@ test("an empty or failed list still gives the placeholder", async () => {
 	expect(await slugParams(Promise.reject(new Error("API down")), (slug: string) => slug)).toEqual([
 		{ slug: PLACEHOLDER_SLUG },
 	]);
+});
+
+test("a build prerenders at most 500 category pages, the shallowest first in the store's order", () => {
+	const deep = Array.from({ length: 600 }, (_, i) => ["beds", `bed-${i}`]);
+	const top = Array.from({ length: 10 }, (_, i) => [`top-${i}`]);
+	const paths = prerenderedCategoryPaths([...deep.slice(0, 300), ...top, ...deep.slice(300)]);
+	expect(paths).toHaveLength(500);
+	expect(paths.slice(0, 10)).toEqual(top);
+	expect(paths[10]).toEqual(["beds", "bed-0"]);
+	expect(paths.at(-1)).toEqual(["beds", "bed-489"]);
+});
+
+test("a store with fewer categories prerenders them all", () => {
+	const paths = [["a", "b"], ["a"], ["c"]];
+	expect(prerenderedCategoryPaths(paths)).toEqual([["a"], ["c"], ["a", "b"]]);
 });

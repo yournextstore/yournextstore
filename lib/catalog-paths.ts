@@ -23,6 +23,12 @@ export const PRODUCTS_PER_SITEMAP = 5000;
 const MAX_PRERENDERED = 5000;
 
 /**
+ * Category pages a build prerenders. Each one reads its own listing, and a build that prerenders a thousand of them at
+ * once can outlast the prerender limit. The rest render on their first visit and are cached from then on.
+ */
+const MAX_PRERENDERED_CATEGORIES = 500;
+
+/**
  * A product's first photos are its main ones; its videos are not images and stay out of the sitemap. Listing every
  * image made a 1,000-product catalogue's sitemap 10 MB.
  */
@@ -126,6 +132,10 @@ export async function getAllCategories() {
 		hidden: c.noindex,
 	}));
 }
+
+/** The category paths a build prerenders: the shallowest first, the ones menus link to, in the store's order within a depth. */
+export const prerenderedCategoryPaths = (paths: string[][]) =>
+	paths.toSorted((a, b) => a.length - b.length).slice(0, MAX_PRERENDERED_CATEGORIES);
 
 export async function getAllLegalPages() {
 	"use cache";
