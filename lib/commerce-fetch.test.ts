@@ -69,6 +69,58 @@ test("does not retry an error that isn't a network failure", async () => {
 	expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
 
+/** A fetch whose answer, or whose body after the headers, never arrives until its signal gives up. */
+const stalls =
+	(part: "headers" | "body") =>
+	(_url: string, init: RequestInit): Promise<Response> => {
+		const { signal } = init;
+		if (!signal) throw new Error("no signal");
+		if (part === "headers") {
+			return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+		}
+		const body = new ReadableStream({
+			start: (controller) => signal.addEventListener("abort", () => controller.error(signal.reason)),
+		});
+		return Promise.resolve(new Response(body, { status: 200 }));
+	};
+
+const answersAfter = (first: (url: string, init: RequestInit) => Promise<Response>) => {
+	const fetchImpl = mock(async (url: string, init: RequestInit) =>
+		fetchImpl.mock.calls.length === 1 ? first(url, init) : respond(200),
+	);
+	const sleep = mock(async (_ms: number) => {});
+	return { fetchImpl, fetch: createRetryingFetch(fetchImpl, { sleep, timeoutMs: 10 }) };
+};
+
+test("retries a GET whose answer does not arrive in time", async () => {
+	const { fetchImpl, fetch } = answersAfter(stalls("headers"));
+
+	expect(await (await fetch(URL_, {})).json()).toEqual({ status: 200 });
+	expect(fetchImpl).toHaveBeenCalledTimes(2);
+});
+
+test("retries a GET whose body stops arriving after the headers", async () => {
+	const { fetchImpl, fetch } = answersAfter(stalls("body"));
+
+	expect(await (await fetch(URL_, {})).json()).toEqual({ status: 200 });
+	expect(fetchImpl).toHaveBeenCalledTimes(2);
+});
+
+test("hands on the answer's status and headers with its body", async () => {
+	const { fetch } = setup(respond(404, { "Content-Type": "application/json" }));
+
+	const response = await fetch(URL_, {});
+	expect(response.status).toBe(404);
+	expect(response.headers.get("Content-Type")).toBe("application/json");
+	expect(await response.json()).toEqual({ status: 404 });
+});
+
+test("hands on an answer without a body", async () => {
+	const { fetch } = setup(new Response(null, { status: 204 }));
+
+	expect((await fetch(URL_, {})).status).toBe(204);
+});
+
 const BUILD_ID = "019a8f3e-5c2d-7b41-9e0a-3d6f2b8c1a47";
 
 test("marks every call with the build that sent it", async () => {
