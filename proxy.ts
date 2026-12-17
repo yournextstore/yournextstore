@@ -55,11 +55,13 @@ const getSubdomainPublicUrl = async (): Promise<PlatformAddress> => {
 // platform resolves the store from the `/<subdomain>` prefix like it does for checkout.
 //
 // /api/mcp is the store's MCP server, the address an AI assistant (ChatGPT, Claude) is connected to.
+// /.well-known/ucp is the store's UCP profile, where a shopping agent finds that MCP server.
 const proxiedRoutes = [
 	"/checkout",
 	"/api/feed/",
 	"/api/chat",
 	"/api/mcp",
+	"/.well-known/ucp",
 	"/api/frame-webhook",
 	"/api/montonio-webhook",
 	"/account",
@@ -198,6 +200,7 @@ export const config = {
 		"/api/chat",
 		"/api/chat/:path*",
 		"/api/mcp",
+		"/.well-known/ucp",
 		"/api/indexnow",
 		"/api/frame-webhook",
 		"/api/montonio-webhook",

@@ -205,6 +205,13 @@ test("hands the cookies page to the platform, which renders it for this store", 
 	expect(response.headers.get("x-middleware-rewrite")).toBe("https://yns.cx/acme/cookies?lang=de&auth=0");
 });
 
+test("hands the UCP profile to the platform, so shopping agents can discover the store", async () => {
+	expect(unstable_doesMiddlewareMatch({ config, url: "/.well-known/ucp" })).toBe(true);
+
+	const response = await get("/.well-known/ucp");
+	expect(response.headers.get("x-middleware-rewrite")).toBe("https://yns.cx/acme/.well-known/ucp?auth=0");
+});
+
 const PREVIEW = "sb-4f2kq9xz.vercel.run";
 
 test("runs on every page of the Design preview, and on no store host", () => {
