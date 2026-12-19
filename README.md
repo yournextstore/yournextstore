@@ -54,7 +54,7 @@ Open [localhost:3000](http://localhost:3000) — your store is running.
 | **Familiar patterns** | Idiomatic Next.js App Router (Server Components, Server Actions, `"use cache"`) — matches what LLMs have seen thousands of times |
 | **Commerce Kit SDK** | `productCards()` and `cartUpsert()` have typed inputs and responses |
 | **Well-defined domain** | Products, variants, carts, checkout — the data models already exist with clear types. No need for the LLM to invent them |
-| **AGENTS.md** | Full project context, SDK examples, Biome rules, and validation checklist — AI agents understand the codebase before writing a single line |
+| **AGENTS.md** | Full project context, SDK examples, Bun lint rules, and validation checklist — AI agents understand the codebase before writing a single line |
 
 ## Storefront data
 
@@ -69,12 +69,11 @@ Run `bun scripts/check-catalog.ts graingold --release` once the target platform 
 ## Tech Stack
 
 - **Next.js 16** — App Router, React Server Components, React Compiler
-- **Bun** — Fast JavaScript runtime and package manager
+- **Bun 1.5.0** — Runtime, package manager, linter and formatter
 - **Commerce Kit SDK** — Headless commerce API integration
 - **Tailwind CSS v4** — Utility-first styling
 - **Shadcn UI** — 50+ accessible components built on Radix UI
 - **TypeScript** — Strict type-safe development
-- **Biome** — Lightning-fast linter and formatter
 
 Performance and accessibility defaults — prerendered chrome on every route, optimizer-served icons,
 WCAG-AA colour tokens, tappable controls — are spelled out in [AGENTS.md](AGENTS.md#performance--accessibility-baseline)

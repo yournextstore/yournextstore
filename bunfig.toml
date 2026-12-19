@@ -1,0 +1,51 @@
+[lint]
+ignorePatterns = [".agents/", ".claude/", "components/ui/"]
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-inferrable-types" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-enum-initializers" = "error"
+"@typescript-eslint/prefer-for-of" = "error"
+"@typescript-eslint/no-unused-vars" = ["warn", { args = "none", enableAutofixRemoval = { imports = true } }]
+"react-hooks/exhaustive-deps" = ["error", { additionalHooks = "^useDidUpdate$" }]
+"import/no-default-export" = "error"
+"unicorn/prefer-number-properties" = "error"
+"jsx-a11y/interactive-supports-focus" = "error"
+"jsx-a11y/click-events-have-key-events" = "error"
+"jsx-a11y/no-static-element-interactions" = "error"
+"jsx-a11y/no-autofocus" = ["error", { ignoreNonDOM = true }]
+"@next/next/no-img-element" = "error"
+default-param-last = "error"
+one-var = ["error", "never"]
+no-restricted-globals = ["error", "name", "event"]
+
+[[lint.overrides]]
+files = [
+	"**/*.d.ts",
+	"proxy.ts",
+	"*.config.{ts,mjs}",
+	"app/**/{default,error,global-error,layout,template,loading,not-found,forbidden,unauthorized,opengraph-image,page,robots,route,sitemap}.{ts,tsx}",
+]
+rules = { "import/no-default-export" = "off" }
+
+[fmt]
+printWidth = 110
+useTabs = true
+ignorePatterns = [
+	"**/*.md",
+	"**/*.mdx",
+	"**/*.yml",
+	"**/*.yaml",
+	"**/*.svg",
+	"**/package.json",
+	"vercel.json",
+	".agents/",
+	".claude/",
+	"components/ui/",
+	"**/*.css",
+]
+
+[fmt.sortImports]
+newlinesBetween = false

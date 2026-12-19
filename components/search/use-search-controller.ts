@@ -169,7 +169,7 @@ export function useSearchController(initialQuery: string) {
 	useEffect(() => {
 		if (!enoughChars) return;
 		router.prefetch(`/search?q=${encodeURIComponent(trimmed)}`);
-	}, [trimmed, enoughChars]);
+	}, [trimmed, enoughChars, router]);
 
 	return {
 		query,

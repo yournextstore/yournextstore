@@ -7,7 +7,7 @@
 #   with main's comment, and deletes that skeleton function once nothing renders it;
 # - drops the Suspense and ProductGridSkeleton imports left unused;
 # - adds `metadata` with the "/" canonical where the page has no metadata of its own.
-# Only a file with `export default function Home(` is touched; Biome then sorts the
+# Only a file with `export default function Home(` is touched; Bun then sorts the
 # imports, which reproduces main's app/page.tsx from any of those commits' parents.
 exec perl -0pi -e '
 	next unless /^export default function Home\(/m;

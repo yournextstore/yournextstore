@@ -8,11 +8,11 @@ Your Next Store — e-commerce app built with Next.js App Router + Commerce Kit 
 bun dev           # Dev server (port 3000)
 bun run build     # Production build + verify the prerendered shell (scripts/check-shell.sh)
 bun start         # Production server
-bun run lint      # Biome lint (--write to auto-fix)
-bun run format    # Biome format
+bun lint          # Read-only lint check. Use bun lint --fix <files> for targeted fixes.
+bun fmt <files>   # Format the selected files
 bun test          # Run tests (bun:test)
-tsc --noEmit     # Type check
-bun run check     # Everything but the build: biome check + tsc --noEmit + bun test
+bun run typecheck # Generate Next.js route types and type check
+bun run check     # Lint, type check and tests
 bun run audit <url> [--desktop]       # Lighthouse performance + accessibility on a running URL
 bun run publish:store                 # Production publish: deploys the commit at origin/main (commit and push first; refuses otherwise)
 bun run api <METHOD> <path> [json]    # Call any Store API endpoint with the store key, e.g. bun run api GET /me
@@ -28,7 +28,7 @@ lib/money.ts          # Currency formatting (formatMoney)
 lib/utils.ts          # Utilities
 scripts/              # CLI helpers: api.sh (Store API caller), publish.sh (publish + wait),
                       # check-shell.sh (prerendered-shell gate), audit.sh (Lighthouse runner)
-biome.json            # Lint/format config
+bunfig.toml           # Lint/format config
 next.config.ts        # Next.js config
 ```
 
@@ -345,11 +345,11 @@ The listing rewrites in `lib/listing-routes.ts` match unprefixed paths only, so 
 curl -sL -o /dev/null -w '%{content_type}\n' -H 'RSC: 1' https://<store>/   # must be text/x-component
 ```
 
-## Biome Rules
+## Bun lint and code style
 
 Avoid: default exports, `any`, `for...of`, `forEach` for mutations, missing hook deps, unnecessary type annotations, function names ending with "Action" (unless server action).
 
-Default export exceptions (Biome-allowed): `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`.
+Next.js default export examples: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`.
 
 Prefer: named exports, `map`/`filter`/`reduce`, type inference, `as const`, template literals.
 
@@ -461,7 +461,7 @@ test("formatMoney handles USD correctly", () => {
 ## Checks run locally, not in CI
 
 There is no GitHub Actions workflow — the husky `pre-commit` hook is the only automated gate. It
-runs `lint-staged`: Biome over the staged files, then `bun tsc --noEmit` and `bun test` whenever a
+runs Bun lint fixes and formatting on staged files, then `bun run typecheck` and `bun test` whenever a
 `.ts`/`.tsx` file is staged, plus `bun test app/palette.test.ts` whenever `app/globals.css` is
 staged — a CSS-only commit stages no TypeScript, so the contrast assertions would otherwise never
 run on the one file that can break them. `bun run check` runs the whole suite by hand.
@@ -471,9 +471,9 @@ Run it yourself before publishing — it is also where the prerendered-shell che
 
 ## Validation Checklist
 
-- [ ] `tsc --noEmit` — no type errors
+- [ ] `bun run typecheck` — no type errors
 - [ ] `bun run lint` — no lint errors
-- [ ] `bun run format` — code formatted
+- [ ] `bun fmt --check <files>` — edited files formatted
 - [ ] `bun test` — tests pass (includes the palette contrast assertions)
 - [ ] `bun run build` — build succeeds, including the prerendered-shell check
 - [ ] `bun run audit <url>` — accessibility ≥ 0.98, no new failing audits
@@ -516,7 +516,7 @@ RUN_LOG=~/workspace/yns/deployer/scripts/run-log.sh
 
 - **Explore agent**: Start with `lib/commerce.ts`, `app/layout.tsx`, `app/page.tsx`. Search `"use server"`/`"use cache"` for patterns.
 - **Plan agent**: Check existing code first. Map to: routes (`app/`), API (`lib/commerce.ts`), UI (`components/ui/`), actions (`actions.ts`). Consider caching and server vs client components.
-- **Implementation agent**: Validate with commands above before and after changes. Follow Biome rules, reuse existing UI components.
+- **Implementation agent**: Validate with commands above before and after changes. Follow the Bun lint rules, reuse existing UI components.
 - **Frontend design**: Use `frontend-design:frontend-design` skill to achieve a distinctive, production-grade frontend experiences.
 
 **When starting work on the project, ALWAYS call the `init` tool from `next-devtools-mcp` FIRST to set up proper context and establish documentation requirements. Do this automatically without being asked.**

@@ -54,7 +54,7 @@ Roll a large run out in batches of about 20: run, read the table, push, then the
 ## Policy
 
 - A theme's own commits have a `theme NNN: …` subject. Every other commit on a theme branch counts as a copy of a `main` change, and wherever it conflicts, main's side wins. Make cross-cutting fixes on `main`, never on theme branches.
-- A change on `main` that renames or retires something themes use ships with a codemod: an executable `codemods/<name>.sh` that rewrites the files it is given in place, the way the `main` commit did, and leaves every other file byte-identical. Check it the way `yns-link.sh` was checked: run it, plus `bun biome check --write --unsafe`, over the parent of that commit's files, and it must reproduce the commit's versions.
+- A change on `main` that renames or retires something themes use ships with a codemod: an executable `codemods/<name>.sh` that rewrites the files it is given in place, the way the `main` commit did, and leaves every other file byte-identical. Check it the way `yns-link.sh` was checked: run it, followed by `bun lint --fix` and `bun fmt`, over the parent of that commit's files, and it must reproduce the commit's versions.
 - `run` never overwrites an earlier result: a theme with a `theme-rebase/<theme>` branch is skipped until it is pushed or cleaned.
 - Never modify `main` from this skill. `push` writes only `theme-*` branches and `backup/*` tags, atomically, leased on the tip the run started from.
 - Each theme push starts a Vercel preview build, which is why `push` goes one theme at a time.

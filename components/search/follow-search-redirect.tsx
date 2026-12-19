@@ -19,7 +19,7 @@ export function FollowSearchRedirect({
 	const router = useRouter();
 	useEffect(() => {
 		router.replace(href);
-	}, [href]);
+	}, [href, router]);
 	return (
 		<div
 			data-yns-list="search"

@@ -32,7 +32,7 @@ BUILD="${BUILD:-1}"
 AGENT_BUDGET="${AGENT_BUDGET:-10}"
 AGENT_MODEL="${AGENT_MODEL:-claude-sonnet-5-5}"
 
-# husky: `bun install` would rewrite the shared .git/config, and commits would run lint-staged.
+# Husky would rewrite the shared .git/config during install. Each theme runs the checks below.
 export HUSKY=0
 # Route paths such as `app/product/[slug]/page.tsx` are file names, not globs.
 export GIT_LITERAL_PATHSPECS=1
@@ -145,8 +145,6 @@ cmd_one() {
 		fi
 	done < <(unmerged)
 
-	# Biome for the codemods; a package.json still in conflict leaves them unformatted.
-	bun install || true
 	codemod_conflicts
 	codemod_tree
 
@@ -243,10 +241,9 @@ codemod() {
 	done
 }
 
-# Biome over file $1 as if it lived at path $2, so imports sort and lines wrap the
-# way main's own files do. Biome prints its input unchanged when it can't parse it.
-biome_as() {
-	if bun biome check --write --unsafe --stdin-file-path="$2" <"$1" >"$1.fmt" 2>/dev/null && [ -s "$1.fmt" ]; then
+# Use the original path to select the parser for each side of the merge.
+format_as() {
+	if bun fmt --stdin-filepath "$2" <"$1" >"$1.fmt" 2>/dev/null && [ -s "$1.fmt" ]; then
 		mv "$1.fmt" "$1"
 	else
 		rm -f "$1.fmt"
@@ -271,7 +268,7 @@ codemod_conflicts() {
 			continue
 		fi
 		for side in base theme; do
-			biome_as "$d/$side" "$p"
+			format_as "$d/$side" "$p"
 		done
 		rc=0
 		git merge-file -p --zdiff3 -L HEAD -L "merge base, codemods applied" -L "theme, codemods applied" \
@@ -300,7 +297,8 @@ codemod_tree() {
 		changed+=("$p")
 	done < <(git diff --name-only -- "${files[@]}")
 	[ "${#changed[@]}" -gt 0 ] || return 0
-	bun biome check --write --unsafe "${changed[@]}" >/dev/null 2>&1 || true
+	bun lint --no-script --fix "${changed[@]}" >/dev/null 2>&1 || true
+	bun fmt "${changed[@]}" >/dev/null 2>&1 || true
 	g add -- "${changed[@]}"
 	printf 'codemods: %s\n' "${changed[@]}"
 }
@@ -318,12 +316,12 @@ stage_resolved() {
 	done < <(unmerged)
 }
 
-# Route types (`PageProps`, …) live in .next/types, which a fresh worktree lacks.
+# Normalize staged edits before the read-only checks.
 normalize() {
 	bun install || true
-	bun next typegen || true
-	bun run lint || true
 	g add -A
+	bun lint --no-script --staged --fix || true
+	bun fmt --staged
 }
 
 has_api_key() {
@@ -436,7 +434,7 @@ review_reasons() {
 	done <"$TPATHS"
 
 	# The checks themselves, changed into something neither main nor the theme had.
-	for p in app/palette.test.ts lib/contrast.ts scripts tsconfig.json biome.json lint-staged.config.mjs; do
+	for p in app/palette.test.ts lib/contrast.ts scripts tsconfig.json bunfig.toml .bun-version .husky/pre-commit; do
 		final="$(git rev-parse -q --verify "HEAD:$p" 2>/dev/null || true)"
 		main="$(git rev-parse -q --verify "$MAIN:$p" 2>/dev/null || true)"
 		theme="$(git rev-parse -q --verify "$OLD:$p" 2>/dev/null || true)"

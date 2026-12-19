@@ -248,7 +248,6 @@ export function Suggestions({
 							? GROUP_TITLES[kind].typed
 							: GROUP_TITLES[kind].empty;
 				return (
-					// biome-ignore lint/a11y/useSemanticElements: a group of options inside a listbox, not a form's fieldset
 					<div
 						key={kind}
 						role="group"

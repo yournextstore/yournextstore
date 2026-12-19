@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # main a6aca22 (August 2026) retired components/yns-link.tsx for plain next/link.
 # Rewrites each given file the way that commit did: the import, the tag and the
-# `prefetch="eager"` prop; Biome then sorts the import and rewraps the lines,
+# `prefetch="eager"` prop; Bun then sorts the import and rewraps the lines,
 # which reproduces main's version of every file it touched. A file that sets
 # `activeClassName` or `exactHrefMatch` is left alone: that styling needs a
 # client component of its own (rules.md), which takes judgment.

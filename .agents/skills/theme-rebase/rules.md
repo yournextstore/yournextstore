@@ -15,7 +15,7 @@ The script settles `bun.lock`, `package.json` and every path only copied commits
 
 - Keep the compact data loaders on main when merging a theme's markup. The catalog codemod covers simple card grids, five-link menus and policy links. Check every other shelf, product embed, related section and search result against the actual fields the theme uses. Replace exact stock checks with card availability where appropriate. Preserve selection, SKU tracking, scheduled-price lifetimes and automatic collection order. Run the request checks in [Storefront data](../../../README.md#storefront-data).
 
-- Fix the theme's code, never the checks: don't edit tests, `scripts/`, `tsconfig.json`, `biome.json`, `lint-staged.config.mjs`, or the `check`, `build`, `lint` and `test` scripts in `package.json`. The script sends any such change to review.
+- Fix the theme's code, never the checks: don't edit tests, `scripts/`, `tsconfig.json`, `bunfig.toml`, `.bun-version`, `.husky/pre-commit`, or the `check`, `build`, `lint` and `test` scripts in `package.json`. The script sends any such change to review.
 - `/about`, `/faq`, `/contact` and `/blog` export `ensureStatic = "navigation"` (AGENTS.md, "Fully static routes"), so the build fails if anything on them renders per request, the theme's root layout included. A `<Suspense>` does not satisfy it. Move a theme's own cookie or header read into the browser the way main reads the cart. Drop the `ensureStatic` line only for a page that truly renders per request; that sends the theme to review.
 - Don't commit, switch branches or rewrite history. The script commits once the checks and the build pass.
 
@@ -85,4 +85,4 @@ Start from the theme branch (theirs) code. Port logic fixes, type fixes, SDK cha
 
 Your Bash access is an allowlist of plain commands, and you already start in the worktree. Run exactly one plain command per Bash call: `git diff <base> <main> -- <path>`, `git add <path>`, `bun run check`. A `cd`, `;`, `&&`, pipe, loop, heredoc, `python3` or `sed -i` does not match the allowlist and is denied. Read files with Read and change them with Edit or Write, never through the shell. A denied command is not a reason to stop: rerun it as a plain command.
 
-Never run `bun run lint`: its `--write --unsafe` fixes rewrite files you were not asked to touch. Use `bun run check`; if it reports formatting in a file you edited, fix that file with Edit. Money is `bigint`: compare amounts with `<` and `>`, never with `Math.min`/`Math.max`.
+Run `bun run check` and fix lint errors in edited files with Edit. Money is `bigint`: compare amounts with `<` and `>`, never with `Math.min`/`Math.max`.

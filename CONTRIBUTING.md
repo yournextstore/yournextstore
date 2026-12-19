@@ -26,7 +26,7 @@ What's YNS-specific:
 
 ## Coding Conventions
 
-[Biome](https://biomejs.dev/) enforces most of these. Run `bun run lint` before pushing.
+Use Bun’s built-in linter and formatter. Run `bun lint` to check the code and `bun fmt <files>` to format edited files.
 
 - Named exports only (except `page.tsx`, `layout.tsx`, etc.)
 - Static typing without `any`
@@ -36,9 +36,7 @@ What's YNS-specific:
 ## Before Submitting a PR
 
 ```bash
-tsc --noEmit     # No type errors
-bun run lint      # No lint errors
-bun test          # Tests pass
+bun run check     # Lint, type check and tests
 bun run build     # Build succeeds
 ```
 

@@ -5,12 +5,9 @@
 {
 	"file_scan_exclusions": ["next-fix.d.ts", "src/ui/shadcn/*", "..."],
 	"formatter": {
-		"language_server": {
-			"name": "biome"
+		"external": {
+			"command": "bun",
+			"arguments": ["fmt", "--stdin-filepath", "{buffer_path}"]
 		}
-	},
-	"code_actions_on_format": {
-		"source.fixAll.biome": false,
-		"source.organizeImports.biome": false
 	}
 }

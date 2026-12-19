@@ -1,1 +1,10 @@
-lint-staged
+set -e
+bun lint --no-script --staged --fix
+bun fmt --staged
+
+if ! git diff --cached --quiet -- '*.ts' '*.tsx'; then
+	bun run typecheck
+	bun test
+elif ! git diff --cached --quiet -- app/globals.css; then
+	bun test app/palette.test.ts
+fi

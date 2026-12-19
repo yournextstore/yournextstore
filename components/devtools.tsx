@@ -32,7 +32,7 @@ export function NavigationReporter() {
 
 		window.addEventListener("message", handleMessage);
 		return () => window.removeEventListener("message", handleMessage);
-	}, []);
+	}, [router]);
 
 	return (
 		<Script id="navigation-reporter" strategy="afterInteractive">
