@@ -87,7 +87,9 @@ export const meGetCached = async () => {
 export const productGetCached = async (idOrSlug: string) => {
 	"use cache";
 	tagKinds("product", "review", "store");
-	const [error, product] = await try_(commerce.productGet({ idOrSlug }));
+	// The bundle builder reads `bundle.groups`. Each bundle choice would otherwise repeat every variant of its product,
+	// tens of megabytes for a large pack.
+	const [error, product] = await try_(commerce.productGet({ idOrSlug, bundleVariants: "none" }));
 	if (error || !product) {
 		cacheFallback();
 		return null;

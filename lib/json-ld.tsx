@@ -21,7 +21,9 @@ export function apiStructuredData(record: object): object | null {
 	return typeof data === "object" && data !== null ? data : null;
 }
 
-export function buildProductBreadcrumbJsonLd(product: APIProductGetByIdResult): Record<string, unknown> {
+export function buildProductBreadcrumbJsonLd(
+	product: Pick<APIProductGetByIdResult, "name" | "category">,
+): Record<string, unknown> {
 	const baseUrl = getBaseUrl();
 	const items = [
 		{ "@type": "ListItem", position: 1, name: "Home", item: baseUrl || undefined },
