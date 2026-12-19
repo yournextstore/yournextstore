@@ -45,9 +45,18 @@ fails, record it and move on to the next.
 ## Per store
 
 1. Clone into a temp dir: `gh repo clone <org>/yns-store-<subdomain> <tmp> -- --depth=1`.
-2. Copy the two files from this repo's `origin/main` over the store's copies. A store that lacks
-   one gets it.
-3. Nothing differs: skip the store and report it as `current`.
+2. `git fetch` here once, then run
+   `bun .agents/skills/store-propagate/scripts/update-managed-files.ts <tmp>`. It brings both files to
+   this repo's `origin/main`, adding one the store lacks. Never copy them by hand.
+3. Act on what it prints:
+   - `updated`: go on.
+   - `current`: skip the store and report it as `current`.
+   - `own-code`: the store has code of its own in a managed file, and nothing was written. **Don't
+     push**: report the store with the lines. Replacing that copy once deleted 6,958 redirects from a
+     shop. Move the code out first (redirects go to Settings → Redirects, the rest to a file of the
+     store's own), check it works without the managed file, then rerun with `--replace-own-code`.
+     When every listed line is plainly the platform's (an old debug log, an older matcher), nothing
+     needs moving: rerun with the flag.
 4. `bun install`, `bun next typegen`, then `bun tsc --noEmit`. A failure means **don't push**:
    report the store with the error. It usually means the store's own code and the new file
    disagree, and that store needs the Upgrade button first.
@@ -58,11 +67,11 @@ fails, record it and move on to the next.
 ## Fleet and report
 
 Run a few stores at a time, each in its own temp dir, and publish a few at a time too: every publish
-builds a store. End with one table: store · files changed · pushed, published, current or error.
+builds a store. End with one table: store · files changed · pushed, published, current, own-code or error.
 
 Nothing records this run. The platform's daily `managed-files` cron reads every store's `main` and posts
 each paying store whose managed files still differ from this repo's `main` to Slack, so a store you
-report as `error` (or skip) stays on that list until it matches.
+report as `error` or `own-code` (or skip) stays on that list until it matches.
 
 ## Live spot-check (optional, when the invoker names expectations)
 
