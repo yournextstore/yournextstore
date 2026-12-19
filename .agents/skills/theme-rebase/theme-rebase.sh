@@ -348,7 +348,7 @@ AGENT_BASH=(
 	'Bash(git grep:*)' 'Bash(git add:*)' 'Bash(git rm:*)' 'Bash(git mv:*)'
 	'Bash(git checkout --ours:*)' 'Bash(git checkout --theirs:*)'
 	'Bash(bun install)' 'Bash(bun next typegen)' 'Bash(bun run check)' 'Bash(bun run lint)' 'Bash(bun run build)'
-	'Bash(bun test:*)' 'Bash(bun tsc:*)'
+	'Bash(bun test:*)' 'Bash(bun run typecheck)'
 	'Bash(grep:*)' 'Bash(rg:*)' 'Bash(cat:*)' 'Bash(ls:*)' 'Bash(head:*)' 'Bash(tail:*)' 'Bash(wc:*)'
 )
 

@@ -12,7 +12,7 @@
     "api": "bash scripts/api.sh",
     "test": "bun test",
     "format": "bun fmt",
-    "typecheck": "bun next typegen && bun tsc --noEmit",
+    "typecheck": "bun next typegen && bun check --no-script",
     "check": "bun lint && bun run typecheck && bun test",
     "audit": "bash scripts/audit.sh",
     "deps": "bun update --interactive && (git diff --quiet -- package.json bun.lock || git commit -m 'chore: update deps' -- package.json bun.lock)"

@@ -57,7 +57,7 @@ fails, record it and move on to the next.
      store's own), check it works without the managed file, then rerun with `--replace-own-code`.
      When every listed line is plainly the platform's (an old debug log, an older matcher), nothing
      needs moving: rerun with the flag.
-4. `bun install`, `bun next typegen`, then `bun tsc --noEmit`. A failure means **don't push**:
+4. Run `bun install` and `bun run typecheck`. A failure means **don't push**:
    report the store with the error. It usually means the store's own code and the new file
    disagree, and that store needs the Upgrade button first.
 5. Commit as `chore: update the platform-managed files to template <short sha>`, with a body
