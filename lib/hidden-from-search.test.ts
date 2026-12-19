@@ -7,13 +7,18 @@ test("a page the merchant hid is noindex, with its links still followed", () => 
 	expect(hiddenFromSearchMetadata(product)).toEqual({ robots: { index: false, follow: true } });
 });
 
+test("a product sold only by its link is noindex", () => {
+	const product = { slug: "private-set", status: "hidden", seo: null };
+	expect(hiddenFromSearchMetadata(product)).toEqual({ robots: { index: false, follow: true } });
+});
+
 test("every other page adds nothing to its metadata", () => {
 	const pages = [
 		{ slug: "candle", seo: { title: "Candle" } },
 		{ slug: "candle", seo: { noindex: false } },
 		{ slug: "candle", seo: { noindex: "true" } },
 		{ slug: "candle", seo: null },
-		{ slug: "candle" },
+		{ slug: "candle", status: "published" },
 		null,
 		undefined,
 	];
