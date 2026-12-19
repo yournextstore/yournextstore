@@ -1,5 +1,5 @@
 import { Commerce } from "commerce-kit";
-import type { NextRequest } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { markdownRewritePath } from "./lib/markdown";
 
@@ -96,18 +96,22 @@ const SHOPPER_COUNTRY_HEADER = "x-yns-shopper-country";
  */
 const PREVIEW_HOST = /^(?:sb-[a-z0-9-]+\.vercel\.run|localhost)(?::\d+)?$/;
 
-// A project rule marks candidate paths only on stores with overflow. The marker
-// invalidates cached matches, never identifies a store or supplies a destination.
+// Only a candidate path reaches this branch. The marker is a cache key, never
+// an authority for the store, a destination, or a request credential.
 const redirectHeader = "x-yns-redirects";
 type RedirectLookup = {
 	storeId: string;
-	redirect: { status: 301 | 302; target: string; forwardQuery: boolean } | null;
+	redirect: { id: string; status: 301 | 302; target: string; forwardQuery: boolean } | null;
 };
 const redirectCache = new Map<string, { expires: number; lookup: Promise<RedirectLookup> }>();
 
-async function loadRedirect(path: string, patterns: boolean): Promise<RedirectLookup> {
+async function redirectEndpoint() {
 	const { publicUrl } = await getSubdomainPublicUrl();
-	const url = new URL("/api/internal/storefront/redirect", publicUrl);
+	return new URL("/api/internal/storefront/redirect", publicUrl);
+}
+
+async function loadRedirect(path: string, patterns: boolean): Promise<RedirectLookup> {
+	const url = await redirectEndpoint();
 	url.searchParams.set("path", path);
 	if (patterns) url.searchParams.set("patterns", "1");
 	const response = await fetch(url, {
@@ -123,20 +127,38 @@ async function loadRedirect(path: string, patterns: boolean): Promise<RedirectLo
 function cachedRedirect(revision: string, path: string) {
 	const key = `${revision}:${path}`;
 	const cached = redirectCache.get(key);
-	if (cached && cached.expires > Date.now()) return cached.lookup;
+	if (cached && cached.expires > Date.now()) return { lookup: cached.lookup, cached: true };
 	if (redirectCache.size >= 1024) {
 		const oldest = redirectCache.keys().next();
 		if (!oldest.done) redirectCache.delete(oldest.value);
 	}
-	const lookup = loadRedirect(path, revision.startsWith("v1-patterns-"));
+	const lookup = loadRedirect(path, revision.startsWith("v2-patterns-"));
 	redirectCache.set(key, { expires: Date.now() + 60_000, lookup });
-	lookup.catch(() => redirectCache.delete(key));
-	return lookup;
+	lookup.catch(() => {
+		if (redirectCache.get(key)?.lookup === lookup) redirectCache.delete(key);
+	});
+	return { lookup, cached: false };
 }
 
 const normalizedPath = (path: string) => path.toLowerCase().replace(/\/+$/, "") || "/";
 
-async function managedRedirect(request: NextRequest, revision: string) {
+async function reportRedirect(id: string, path: string, status: number, cached: boolean) {
+	const response = await fetch(await redirectEndpoint(), {
+		method: "POST",
+		headers: { Authorization: `Bearer ${process.env.YNS_API_KEY}`, "Content-Type": "application/json" },
+		body: JSON.stringify({ id, path, status, cached }),
+		signal: AbortSignal.timeout(3000),
+		redirect: "error",
+		cache: "no-store",
+	});
+	if (!response.ok) throw new Error("Could not report redirect");
+}
+
+async function managedRedirect(
+	request: NextRequest,
+	revision: string,
+	event?: Pick<NextFetchEvent, "waitUntil">,
+) {
 	const { pathname, searchParams } = request.nextUrl;
 	if (request.method === "HEAD" && pathname === "/.well-known/yns-redirects") {
 		const { storeId } = await loadRedirect(pathname, false);
@@ -145,10 +167,16 @@ async function managedRedirect(request: NextRequest, revision: string) {
 			headers: { [redirectHeader]: revision, "x-yns-redirect-store": storeId, "cache-control": "no-store" },
 		});
 	}
-	const { redirect } = await cachedRedirect(revision, pathname);
-	if (!redirect) return null;
+	const { lookup, cached } = cachedRedirect(revision, pathname);
+	const { redirect } = await lookup;
+	if (!redirect || !redirect.id || ![301, 302].includes(redirect.status)) return null;
+	if (!/^https?:\/\//i.test(redirect.target) && !/^\/(?![\\/])/.test(redirect.target)) return null;
 	const destination = new URL(redirect.target, request.url);
-	if (!["http:", "https:"].includes(destination.protocol)) return null;
+	if (
+		!["http:", "https:"].includes(destination.protocol) ||
+		(redirect.target.startsWith("/") && destination.origin !== request.nextUrl.origin)
+	)
+		return null;
 	if (
 		destination.host === request.nextUrl.host &&
 		normalizedPath(destination.pathname) === normalizedPath(pathname)
@@ -161,13 +189,20 @@ async function managedRedirect(request: NextRequest, revision: string) {
 			if (!fixed.has(key)) destination.searchParams.append(key, value);
 		});
 	}
-	return NextResponse.redirect(destination, {
+	const response = NextResponse.redirect(destination, {
 		status: redirect.status,
 		headers: { "cache-control": "private, no-store" },
 	});
+	// Count issued responses, including cache hits. Query strings stay in this process.
+	event?.waitUntil(
+		reportRedirect(redirect.id, pathname, redirect.status, cached).catch(() => {
+			console.warn("YNS redirect reporting failed");
+		}),
+	);
+	return response;
 }
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "waitUntil">) {
 	// Platform-owned scripts under /_public/ — forwarded verbatim (plus the store, so the
 	// platform can generate per-store responses) and served by the platform. Which paths are
 	// static and which are dynamic is the platform's decision; this branch holds no knowledge
@@ -246,12 +281,13 @@ export async function proxy(request: NextRequest) {
 	const revision = request.headers.get(redirectHeader);
 	if (
 		revision &&
-		/^v1-(?:exact|patterns)-[a-f0-9]{24}$/.test(revision) &&
+		!/^\/(?:api|_next|_public)(?:\/|$)/.test(pathname) &&
+		/^v2-(?:exact|patterns)-[a-f0-9]{24}$/.test(revision) &&
 		(request.method === "GET" || request.method === "HEAD") &&
 		process.env.YNS_API_KEY
 	) {
 		// If YNS is unreachable, keep serving the store. A failed lookup isn't cached.
-		const response = await managedRedirect(request, revision).catch(() => null);
+		const response = await managedRedirect(request, revision, event).catch(() => null);
 		if (response) return response;
 	}
 
@@ -279,7 +315,7 @@ export const config = {
 	matcher: [
 		{
 			source: "/((?!_next/|api/|_public/).*)",
-			has: [{ type: "header", key: "x-yns-redirects", value: "v1-(?:exact|patterns)-[a-f0-9]{24}" }],
+			has: [{ type: "header", key: "x-yns-redirects", value: "v2-(?:exact|patterns)-[a-f0-9]{24}" }],
 		},
 		"/checkout",
 		"/checkout/:path*",
