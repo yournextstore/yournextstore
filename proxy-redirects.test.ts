@@ -37,7 +37,12 @@ const stubFetch = async (input: string | URL | Request, init?: RequestInit) => {
 		redirect:
 			path === "/unknown"
 				? null
-				: { id: "rule-id", status: path === "/sale" ? 302 : 301, forwardQuery: path !== "/sale", target },
+				: {
+						id: "rule-id",
+						status: path === "/sale" ? 302 : path === "/sklep" ? 308 : 301,
+						forwardQuery: path !== "/sale",
+						target,
+					},
 	});
 };
 globalThis.fetch = Object.assign(stubFetch, { preconnect: realFetch.preconnect });
@@ -107,6 +112,15 @@ test("unmarked traffic and checkout never depend on the redirect API", async () 
 	await request("/checkout", revision, "POST");
 	await request("/product/new", "garbage");
 	expect(calls).toHaveLength(0);
+});
+
+test("keeps a permanent 308, reports it, and leaves form submissions alone", async () => {
+	const response = await request("/sklep?campaign=winter");
+	expect(response.status).toBe(308);
+	expect(response.headers.get("location")).toContain("campaign=winter");
+	await request("/sklep", revision, "POST");
+	await Promise.all(pending);
+	expect(reports).toEqual([{ id: "rule-id", path: "/sklep", status: 308, cached: false }]);
 });
 
 test("proves the managed proxy reached its own store", async () => {

@@ -102,7 +102,7 @@ const PREVIEW_HOST = /^(?:sb-[a-z0-9-]+\.vercel\.run|localhost)(?::\d+)?$/;
 const redirectHeader = "x-yns-redirects";
 type RedirectLookup = {
 	storeId: string;
-	redirect: { id: string; status: 301 | 302; target: string; forwardQuery: boolean } | null;
+	redirect: { id: string; status: 301 | 302 | 308; target: string; forwardQuery: boolean } | null;
 };
 const redirectCache = new Map<string, { expires: number; lookup: Promise<RedirectLookup> }>();
 
@@ -184,7 +184,7 @@ async function managedRedirect(
 	}
 	const { lookup, cached } = cachedRedirect(revision, pathname);
 	const { redirect } = await lookup;
-	if (!redirect || !redirect.id || ![301, 302].includes(redirect.status)) return null;
+	if (!redirect?.id || ![301, 302, 308].includes(redirect.status)) return null;
 	if (!/^https?:\/\//i.test(redirect.target) && !/^\/(?![\\/])/.test(redirect.target)) return null;
 	const destination = new URL(redirect.target, request.url);
 	if (
