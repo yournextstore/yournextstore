@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { config, proxy } from "./proxy";
@@ -114,4 +115,15 @@ test("proves the managed proxy reached its own store", async () => {
 	expect(response.headers.get("x-yns-redirect-store")).toBe("acme-id");
 	expect(pending).toHaveLength(0);
 	expect(response.headers.get("x-yns-redirects")).toBe(revision);
+});
+
+test("checks a real rule behind an old CDN redirect without recording traffic", async () => {
+	const response = await request("/.well-known/yns-redirects?sample=%2Fsale", revision, "HEAD");
+	expect(calls[0]?.searchParams.get("path")).toBe("/sale");
+	expect(response.headers.get("x-yns-redirect-match")).toBe(
+		createHash("sha256")
+			.update(JSON.stringify(["rule-id", 302, "/bed?Farbe=Beige&Size=200x200+cm", false]))
+			.digest("hex"),
+	);
+	expect(pending).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Commerce } from "commerce-kit";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -161,10 +162,24 @@ async function managedRedirect(
 ) {
 	const { pathname, searchParams } = request.nextUrl;
 	if (request.method === "HEAD" && pathname === "/.well-known/yns-redirects") {
-		const { storeId } = await loadRedirect(pathname, false);
+		// Check a real rule before cutover, even when the previous CDN still owns its URL.
+		// The probe never issues a redirect or records a visitor.
+		const sample = searchParams.get("sample");
+		const { storeId, redirect } = await loadRedirect(sample ?? pathname, revision.startsWith("v2-patterns-"));
+		const match =
+			sample && redirect
+				? createHash("sha256")
+						.update(JSON.stringify([redirect.id, redirect.status, redirect.target, redirect.forwardQuery]))
+						.digest("hex")
+				: "none";
 		return new NextResponse(null, {
 			status: 204,
-			headers: { [redirectHeader]: revision, "x-yns-redirect-store": storeId, "cache-control": "no-store" },
+			headers: {
+				[redirectHeader]: revision,
+				"x-yns-redirect-store": storeId,
+				"x-yns-redirect-match": match,
+				"cache-control": "no-store",
+			},
 		});
 	}
 	const { lookup, cached } = cachedRedirect(revision, pathname);
