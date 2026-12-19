@@ -83,7 +83,7 @@ and checked by `bun run build` and `bun test`.
 ## Prerequisites
 
 - [Node.js 24+](https://nodejs.org/)
-- [Bun 1.0+](https://bun.sh/)
+- [Bun 1.5.0](https://bun.sh/)
 - YNS API key from [https://yns.store/manage/settings/api](https://yns.store/manage/settings/api)
 
 ### Environment Variables

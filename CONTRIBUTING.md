@@ -10,7 +10,7 @@ cp .env.example .env.local   # then add your YNS_API_KEY from yns.app/admin
 bun dev
 ```
 
-You need [Bun 1.0+](https://bun.sh/) and a YNS API key from [yns.app/admin](https://yns.app/admin).
+You need [Bun 1.5.0](https://bun.sh/) and a YNS API key from [yns.app/admin](https://yns.app/admin).
 
 ## Project Structure
 
