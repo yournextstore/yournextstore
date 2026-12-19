@@ -1,0 +1,94 @@
+import { afterAll, beforeEach, expect, test } from "bun:test";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { NextRequest } from "next/server";
+import { config, proxy } from "./proxy";
+
+process.env.NEXT_PUBLIC_YNS_API_TENANT = "https://acme.yns.cx";
+process.env.YNS_API_KEY = "test-key";
+const realFetch = globalThis.fetch;
+const calls: URL[] = [];
+const revision = "v1-exact-0123456789abcdef01234567";
+const headers = { "x-yns-redirects": revision };
+const stubFetch = async (input: string | URL | Request, init?: RequestInit) => {
+	const url = new URL(input instanceof Request ? input.url : input);
+	calls.push(url);
+	if (
+		url.origin !== "https://yns.cx" ||
+		new Headers(init?.headers).get("authorization") !== "Bearer test-key"
+	)
+		throw new Error("Wrong tenant");
+	const path = url.searchParams.get("path");
+	if (path === "/unavailable") return new Response(null, { status: 503 });
+	const target = path === "/loop" ? "/Loop/" : "/bed?Farbe=Beige&Size=200x200+cm";
+	return Response.json({
+		storeId: "acme-id",
+		redirect:
+			path === "/unknown"
+				? null
+				: { status: path === "/sale" ? 302 : 301, forwardQuery: path !== "/sale", target },
+	});
+};
+globalThis.fetch = Object.assign(stubFetch, { preconnect: realFetch.preconnect });
+afterAll(() => {
+	globalThis.fetch = realFetch;
+});
+beforeEach(() => {
+	calls.length = 0;
+});
+const request = (path: string, marker = revision, method = "GET") =>
+	proxy(new NextRequest(`https://shop.example${path}`, { method, headers: { "x-yns-redirects": marker } }));
+
+test("the CDN marker wakes the proxy only for candidate pages", () => {
+	const matches = (url: string, marked: boolean) =>
+		unstable_doesMiddlewareMatch({ config, url, headers: marked ? headers : {} });
+	expect(matches("/old.html", true)).toBe(true);
+	expect(matches("/old.html", false)).toBe(false);
+	expect(matches("/_next/static/file.js", true)).toBe(false);
+	expect(matches("/.well-known/yns-redirects", true)).toBe(true);
+});
+
+test("shares the lookup but never the visitor's parameters and refreshes on publication", async () => {
+	const [first, second] = await Promise.all([
+		request("/Old.html?Farbe=Red&tag=one&tag=two"),
+		request("/Old.html?utm_source=qa"),
+	]);
+	expect(first.status).toBe(301);
+	expect(first.headers.get("location")).toBe(
+		"https://shop.example/bed?Farbe=Beige&Size=200x200+cm&tag=one&tag=two",
+	);
+	expect(second.headers.get("location")).toBe(
+		"https://shop.example/bed?Farbe=Beige&Size=200x200+cm&utm_source=qa",
+	);
+	expect(calls.map(String)).toEqual(["https://yns.cx/api/internal/storefront/redirect?path=%2FOld.html"]);
+	await request("/Old.html", "v1-patterns-1123456789abcdef01234567");
+	expect(calls[1]?.searchParams.get("patterns")).toBe("1");
+});
+
+test("honors temporary moves and disabling query forwarding", async () => {
+	const response = await request("/sale?campaign=x", revision, "HEAD");
+	expect(response.status).toBe(302);
+	expect(response.headers.get("location")).toBe("https://shop.example/bed?Farbe=Beige&Size=200x200+cm");
+});
+
+test("misses, loops and outages leave the storefront in control", async () => {
+	const responses = await Promise.all(
+		["/unknown", "/unknown", "/loop", "/unavailable"].map((path) => request(path)),
+	);
+	expect(responses.every((r) => r.headers.get("x-middleware-next") === "1")).toBe(true);
+	await request("/unavailable");
+	expect(calls).toHaveLength(4);
+});
+
+test("unmarked traffic and checkout never depend on the redirect API", async () => {
+	await request("/about", "");
+	await request("/checkout", revision, "POST");
+	await request("/product/new", "garbage");
+	expect(calls).toHaveLength(0);
+});
+
+test("proves the managed proxy reached its own store", async () => {
+	const response = await request("/.well-known/yns-redirects", revision, "HEAD");
+	expect(response.status).toBe(204);
+	expect(response.headers.get("x-yns-redirect-store")).toBe("acme-id");
+	expect(response.headers.get("x-yns-redirects")).toBe(revision);
+});

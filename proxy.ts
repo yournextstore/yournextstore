@@ -96,6 +96,77 @@ const SHOPPER_COUNTRY_HEADER = "x-yns-shopper-country";
  */
 const PREVIEW_HOST = /^(?:sb-[a-z0-9-]+\.vercel\.run|localhost)(?::\d+)?$/;
 
+// A project rule marks candidate paths only on stores with overflow. The marker
+// invalidates cached matches, never identifies a store or supplies a destination.
+const redirectHeader = "x-yns-redirects";
+type RedirectLookup = {
+	storeId: string;
+	redirect: { status: 301 | 302; target: string; forwardQuery: boolean } | null;
+};
+const redirectCache = new Map<string, { expires: number; lookup: Promise<RedirectLookup> }>();
+
+async function loadRedirect(path: string, patterns: boolean): Promise<RedirectLookup> {
+	const { publicUrl } = await getSubdomainPublicUrl();
+	const url = new URL("/api/internal/storefront/redirect", publicUrl);
+	url.searchParams.set("path", path);
+	if (patterns) url.searchParams.set("patterns", "1");
+	const response = await fetch(url, {
+		headers: { Authorization: `Bearer ${process.env.YNS_API_KEY}` },
+		signal: AbortSignal.timeout(3000),
+		redirect: "error",
+		cache: "no-store",
+	});
+	if (!response.ok) throw new Error(`Redirect lookup returned ${response.status}`);
+	return response.json();
+}
+
+function cachedRedirect(revision: string, path: string) {
+	const key = `${revision}:${path}`;
+	const cached = redirectCache.get(key);
+	if (cached && cached.expires > Date.now()) return cached.lookup;
+	if (redirectCache.size >= 1024) {
+		const oldest = redirectCache.keys().next();
+		if (!oldest.done) redirectCache.delete(oldest.value);
+	}
+	const lookup = loadRedirect(path, revision.startsWith("v1-patterns-"));
+	redirectCache.set(key, { expires: Date.now() + 60_000, lookup });
+	lookup.catch(() => redirectCache.delete(key));
+	return lookup;
+}
+
+const normalizedPath = (path: string) => path.toLowerCase().replace(/\/+$/, "") || "/";
+
+async function managedRedirect(request: NextRequest, revision: string) {
+	const { pathname, searchParams } = request.nextUrl;
+	if (request.method === "HEAD" && pathname === "/.well-known/yns-redirects") {
+		const { storeId } = await loadRedirect(pathname, false);
+		return new NextResponse(null, {
+			status: 204,
+			headers: { [redirectHeader]: revision, "x-yns-redirect-store": storeId, "cache-control": "no-store" },
+		});
+	}
+	const { redirect } = await cachedRedirect(revision, pathname);
+	if (!redirect) return null;
+	const destination = new URL(redirect.target, request.url);
+	if (!["http:", "https:"].includes(destination.protocol)) return null;
+	if (
+		destination.host === request.nextUrl.host &&
+		normalizedPath(destination.pathname) === normalizedPath(pathname)
+	) {
+		return null;
+	}
+	if (redirect.forwardQuery) {
+		const fixed = new Set(destination.searchParams.keys());
+		searchParams.forEach((value, key) => {
+			if (!fixed.has(key)) destination.searchParams.append(key, value);
+		});
+	}
+	return NextResponse.redirect(destination, {
+		status: redirect.status,
+		headers: { "cache-control": "private, no-store" },
+	});
+}
+
 export async function proxy(request: NextRequest) {
 	// Platform-owned scripts under /_public/ — forwarded verbatim (plus the store, so the
 	// platform can generate per-store responses) and served by the platform. Which paths are
@@ -172,6 +243,18 @@ export async function proxy(request: NextRequest) {
 		});
 	}
 
+	const revision = request.headers.get(redirectHeader);
+	if (
+		revision &&
+		/^v1-(?:exact|patterns)-[a-f0-9]{24}$/.test(revision) &&
+		(request.method === "GET" || request.method === "HEAD") &&
+		process.env.YNS_API_KEY
+	) {
+		// If YNS is unreachable, keep serving the store. A failed lookup isn't cached.
+		const response = await managedRedirect(request, revision).catch(() => null);
+		if (response) return response;
+	}
+
 	// An AI agent asking a page for Markdown gets the platform's Markdown version of it, at the
 	// page's own address, in the page's language. See lib/markdown.ts.
 	const markdownRoute = markdownRewritePath(request);
@@ -194,6 +277,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
 	matcher: [
+		{
+			source: "/((?!_next/|api/|_public/).*)",
+			has: [{ type: "header", key: "x-yns-redirects", value: "v1-(?:exact|patterns)-[a-f0-9]{24}" }],
+		},
 		"/checkout",
 		"/checkout/:path*",
 		"/api/feed/:path*",
