@@ -29,3 +29,17 @@ test("only the picked topics are posted with the form", () => {
 	expect(html.match(/type="hidden"/g)).toHaveLength(1);
 	expect(html).toContain(`name="topic" value="${eatWell.id}"`);
 });
+
+test("the inverted tone reads on the foreground colour", () => {
+	const html = renderToStaticMarkup(
+		<NewsletterTopics
+			topics={topics}
+			selected={[eatWell.id]}
+			onChange={() => {}}
+			label="I'm interested in:"
+			tone="inverted"
+		/>,
+	);
+	expect(html).toContain("bg-background text-foreground");
+	expect(html).not.toContain("bg-primary");
+});

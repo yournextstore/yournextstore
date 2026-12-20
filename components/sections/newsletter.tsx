@@ -5,10 +5,13 @@ import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { subscribeToNewsletter } from "@/app/newsletter/action";
 import { NewsletterConsent } from "@/components/newsletter-consent";
+import { NewsletterTopics } from "@/components/newsletter-topics";
+import type { NewsletterTopic } from "@/lib/newsletter-topics";
 
-export function Newsletter() {
+export function Newsletter({ topics = [] }: { topics?: NewsletterTopic[] }) {
 	const [state, action, isPending] = useActionState(subscribeToNewsletter, null);
 	const [marketingConsent, setMarketingConsent] = useState(false);
+	const [topicIds, setTopicIds] = useState<string[]>([]);
 
 	useEffect(() => {
 		if (state?.success && state.email) visitor({ email: state.email });
@@ -52,6 +55,14 @@ export function Newsletter() {
 										{!isPending && <ArrowRightIcon className="h-4 w-4" />}
 									</button>
 								</div>
+								<NewsletterTopics
+									topics={topics}
+									selected={topicIds}
+									onChange={setTopicIds}
+									label="I'm interested in:"
+									tone="inverted"
+									disabled={isPending}
+								/>
 								<NewsletterConsent
 									checked={marketingConsent}
 									onCheckedChange={setMarketingConsent}

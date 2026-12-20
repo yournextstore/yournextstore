@@ -5,6 +5,17 @@ import { useId } from "react";
 import { NEWSLETTER_TOPIC_FIELD, type NewsletterTopic } from "@/lib/newsletter-topics";
 import { cn } from "@/lib/utils";
 
+const TONES = {
+	default: {
+		idle: "border-input bg-background text-foreground hover:bg-accent focus-visible:ring-ring/50",
+		pressed: "border-primary bg-primary text-primary-foreground focus-visible:ring-ring/50",
+	},
+	inverted: {
+		idle: "border-background/40 text-background hover:bg-background/10 focus-visible:ring-background/30",
+		pressed: "border-background bg-background text-foreground focus-visible:ring-background/30",
+	},
+} as const;
+
 /**
  * The store's newsletter topics, one toggle each, shown on a signup form.
  *
@@ -17,6 +28,7 @@ export function NewsletterTopics({
 	selected,
 	onChange,
 	label,
+	tone = "default",
 	disabled,
 	className,
 	labelClassName,
@@ -25,6 +37,8 @@ export function NewsletterTopics({
 	selected: string[];
 	onChange: (selected: string[]) => void;
 	label: string;
+	/** `inverted` for a form on the foreground colour, like the home page section. */
+	tone?: "default" | "inverted";
 	disabled?: boolean;
 	className?: string;
 	labelClassName?: string;
@@ -54,10 +68,8 @@ export function NewsletterTopics({
 						disabled={disabled}
 						onClick={() => toggle(topic.id)}
 						className={cn(
-							"inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 py-2 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
-							pressed
-								? "border-primary bg-primary text-primary-foreground"
-								: "border-input bg-background text-foreground hover:bg-accent",
+							"inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 py-2 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+							TONES[tone][pressed ? "pressed" : "idle"],
 						)}
 					>
 						{pressed && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}

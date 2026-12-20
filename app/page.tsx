@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { About } from "@/components/sections/about";
 import { Hero } from "@/components/sections/hero";
-import { Newsletter } from "@/components/sections/newsletter";
+import { NewsletterSection } from "@/components/sections/newsletter-section";
 import { ProductGrid } from "@/components/sections/product-grid";
 import { markdownAlternate } from "@/lib/markdown";
 
@@ -17,7 +17,7 @@ export default function Home() {
 			    around cached data still ships the skeleton first and the content later in the HTML. */}
 			<ProductGrid title="Featured Products" limit={6} />
 			<About />
-			<Newsletter />
+			<NewsletterSection />
 		</>
 	);
 }
