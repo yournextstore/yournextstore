@@ -5,14 +5,14 @@ import "@/app/globals.css";
 import { BotIdClient } from "botid/client";
 import { UserRound } from "lucide-react";
 import type { Metadata } from "next";
+import { ThemeProvider } from "next-themes";
 import { Geist, Geist_Mono } from "next/font/google";
 import { getImageProps } from "next/image";
 import Link from "next/link";
-import { ThemeProvider } from "next-themes";
 import { Suspense } from "react";
+import { CartButton } from "@/app/cart-button";
 import { CartProvider } from "@/app/cart/cart-context";
 import { CartSidebarLoader } from "@/app/cart/cart-sidebar-loader";
-import { CartButton } from "@/app/cart-button";
 import { Footer } from "@/app/footer";
 import { Navbar, type NavLink } from "@/app/navbar";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
@@ -26,6 +26,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { getCollectionLinks } from "@/lib/catalog-paths";
 import { getCanonicalUrl, getStoreFaviconUrl, meGetCached } from "@/lib/commerce";
 import { StoreJsonLd } from "@/lib/json-ld";
+import { newsletterTopicsOf } from "@/lib/newsletter-topics";
 import { siteVerificationMetadata } from "@/lib/site-verification";
 import { getStoreConfig } from "@/lib/store-config";
 
@@ -207,6 +208,7 @@ async function NewsletterPopupSection() {
 	const popup = me.store.settings.newsletterPopup;
 	return (
 		<NewsletterDialogLoader
+			topics={newsletterTopicsOf(me)}
 			settings={
 				popup
 					? {

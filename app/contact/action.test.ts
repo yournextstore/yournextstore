@@ -5,7 +5,7 @@ const bot = { isBot: false };
 mock.module("botid/server", () => ({ checkBotId: async () => bot }));
 const commerceModule = await import("@/lib/commerce");
 const contactMessageCreate = mock(async () => ({}));
-const subscriberCreate = mock(async () => ({ pending: false }));
+const subscriberCreate = mock(async (_body: Record<string, unknown>) => ({ pending: false }));
 const popupSettings = mock(async () => ({
 	store: { settings: { enabledTools: { newsletterPopup: true }, newsletterPopup: { discountCode: "SAVE" } } },
 }));
@@ -89,4 +89,57 @@ test("the popup code is private until a consenting person submits the popup", as
 test("subscribeToNewsletter rejects a missing email", async () => {
 	const result = await subscribeToNewsletter(null, form({}));
 	expect(result).toEqual({ success: false, message: "", error: "Please enter a valid email address." });
+});
+
+const runBetter = "0191abc0-1234-7def-8000-0000000000a1";
+const eatWell = "0191abc0-1234-7def-8000-0000000000a2";
+const signup = (topics: (string | File)[]) => {
+	const fd = form({ email: "a@b.co", marketingConsent: "on" });
+	for (const topic of topics) {
+		fd.append("topic", topic);
+	}
+	return fd;
+};
+
+test("subscribeToNewsletter sends the picked topics as groupIds", async () => {
+	subscriberCreate.mockClear();
+	const result = await subscribeToNewsletter(null, signup([runBetter, eatWell]));
+	expect(result?.success).toBe(true);
+	expect(subscriberCreate).toHaveBeenCalledTimes(1);
+	expect(subscriberCreate.mock.calls[0]?.[0]).toEqual({
+		email: "a@b.co",
+		marketingConsent: true,
+		locale: undefined,
+		groupIds: [runBetter, eatWell],
+	});
+});
+
+test("subscribeToNewsletter sends no groupIds when no topic is picked", async () => {
+	subscriberCreate.mockClear();
+	await subscribeToNewsletter(null, signup([]));
+	expect(subscriberCreate).toHaveBeenCalledTimes(1);
+	expect(subscriberCreate.mock.calls[0]?.[0]).not.toHaveProperty("groupIds");
+});
+
+test("subscribeToNewsletter drops topic values that are not ids", async () => {
+	subscriberCreate.mockClear();
+	await subscribeToNewsletter(
+		null,
+		signup(["", "on", "not-an-id", `${eatWell}'--`, new File(["x"], "topic.txt"), eatWell, eatWell]),
+	);
+	expect(subscriberCreate.mock.calls[0]?.[0]).toMatchObject({ groupIds: [eatWell] });
+
+	subscriberCreate.mockClear();
+	await subscribeToNewsletter(null, signup(["not-an-id"]));
+	expect(subscriberCreate.mock.calls[0]?.[0]).not.toHaveProperty("groupIds");
+});
+
+test("subscribeToNewsletter sends at most 20 topics", async () => {
+	const ids = Array.from(
+		{ length: 25 },
+		(_, index) => `0191abc0-1234-7def-8000-${String(index).padStart(12, "0")}`,
+	);
+	subscriberCreate.mockClear();
+	await subscribeToNewsletter(null, signup(ids));
+	expect(subscriberCreate.mock.calls[0]?.[0]).toMatchObject({ groupIds: ids.slice(0, 20) });
 });

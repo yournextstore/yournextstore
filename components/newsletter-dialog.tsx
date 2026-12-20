@@ -7,9 +7,11 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { subscribeToNewsletter } from "@/app/newsletter/action";
 import { NewsletterConsent } from "@/components/newsletter-consent";
+import { NewsletterTopics } from "@/components/newsletter-topics";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NEWSLETTER_TOPIC_FIELD, type NewsletterTopic } from "@/lib/newsletter-topics";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "yns-newsletter-popup-dismissed";
@@ -28,15 +30,17 @@ interface NewsletterPopupSettings {
 
 interface NewsletterDialogProps {
 	settings?: NewsletterPopupSettings | null;
+	topics?: NewsletterTopic[];
 }
 
-export function NewsletterDialog({ settings }: NewsletterDialogProps) {
+export function NewsletterDialog({ settings, topics = [] }: NewsletterDialogProps) {
 	const [popupState, setPopupState] = useState<PopupState>("idle");
 	const [showTeaser, setShowTeaser] = useState(false);
 	const [isTeaserHidden, setIsTeaserHidden] = useState(false);
 	const [step, setStep] = useState<PopupStep>("cta");
 	const [email, setEmail] = useState("");
 	const [marketingConsent, setMarketingConsent] = useState(false);
+	const [topicIds, setTopicIds] = useState<string[]>([]);
 	const [isPending, startTransition] = useTransition();
 
 	const delaySeconds = settings?.delaySeconds ?? 30;
@@ -92,6 +96,7 @@ export function NewsletterDialog({ settings }: NewsletterDialogProps) {
 		setStep("cta");
 		setEmail("");
 		setMarketingConsent(false);
+		setTopicIds([]);
 	};
 
 	const handleSubmit = (e: React.FormEvent) => {
@@ -102,6 +107,7 @@ export function NewsletterDialog({ settings }: NewsletterDialogProps) {
 			formData.set("email", email);
 			formData.set("popup", "on");
 			formData.set("marketingConsent", marketingConsent ? "on" : "off");
+			for (const id of topicIds) formData.append(NEWSLETTER_TOPIC_FIELD, id);
 			const result = await subscribeToNewsletter(null, formData);
 			if (result?.success) {
 				if (result.email) visitor({ email: result.email });
@@ -167,6 +173,15 @@ export function NewsletterDialog({ settings }: NewsletterDialogProps) {
 										<h2 className="text-xl font-semibold">Enter your email</h2>
 									</div>
 									<form onSubmit={handleSubmit} className="space-y-3">
+										<NewsletterTopics
+											topics={topics}
+											selected={topicIds}
+											onChange={setTopicIds}
+											label="What are you interested in? You can pick more than one."
+											disabled={isPending}
+											className="pb-1"
+											labelClassName="w-full text-center text-muted-foreground"
+										/>
 										<Input
 											type="email"
 											placeholder="your@email.com"

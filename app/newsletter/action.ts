@@ -3,6 +3,7 @@
 import { checkBotId } from "botid/server";
 import { try_ } from "safe-try";
 import { commerce, meGetCached } from "@/lib/commerce";
+import { topicIdsOf } from "@/lib/newsletter-topics";
 import { getStoreConfig } from "@/lib/store-config";
 
 type NewsletterState = {
@@ -43,8 +44,14 @@ export async function subscribeToNewsletter(
 
 	// The signup's language: the confirmation and welcome emails are sent in it.
 	const { language } = await getStoreConfig();
+	const groupIds = topicIdsOf(formData);
 	const [error, subscriber] = await try_(
-		commerce.subscriberCreate({ email, marketingConsent: true, locale: language ?? undefined }),
+		commerce.subscriberCreate({
+			email,
+			marketingConsent: true,
+			locale: language ?? undefined,
+			...(groupIds.length > 0 ? { groupIds } : {}),
+		}),
 	);
 	if (error) {
 		console.error("Newsletter signup failed");
