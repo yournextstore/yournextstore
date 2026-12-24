@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Home() {
 	return (
 		<>
-			<Hero />
+			<Hero alignment="left" />
 			{/* No <Suspense>: the grid is "use cache", so it renders into the prerendered shell in document order. A boundary
 			    around cached data still ships the skeleton first and the content later in the HTML. */}
 			<ProductGrid title="Featured Products" limit={6} />
