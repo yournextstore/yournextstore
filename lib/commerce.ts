@@ -71,15 +71,24 @@ export const commerce = Object.assign(client, {
 	productCards: (...args: Parameters<typeof cards>) => withRetry(() => cards(...args)),
 });
 
-// Plain "use cache" (not "remote") so store settings can be part of the static
-// shell — remote-cached entries defer to request time and block prerendering
-// for everything that depends on them (metadata, <html lang>, nav links).
+// One /me answer for every server instance. A plain "use cache" copy lives in one instance only, so each
+// new instance asked the Store API again, and a read with the key is never answered by the CDN.
+const meGetShared = async () => {
+	"use cache: remote";
+	tagKinds("store");
+	cacheUntil();
+
+	return commerce.meGet();
+};
+
+// Plain "use cache" around the shared read, so store settings stay in the static shell (metadata,
+// <html lang>, nav links).
 export const meGetCached = async () => {
 	"use cache";
 	tagKinds("store");
 	cacheUntil();
 
-	return commerce.meGet();
+	return meGetShared();
 };
 
 // `productGet` throws the API error rather than resolving null for a missing product; null here
