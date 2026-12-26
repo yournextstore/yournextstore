@@ -2,6 +2,7 @@
 # Publish this store: deploy the commit at the tenant repo's remote `main`.
 # Sends that commit to POST /api/v1/publish, which builds it without touching
 # the design workspace, then polls until the publish is live or has failed.
+# Once live, it fetches origin so `origin/live` shows the published commit.
 #
 # Only what is pushed gets published, so the script refuses to run from a
 # checkout that holds anything else: uncommitted changes, or a HEAD that is not
@@ -117,6 +118,12 @@ for _ in $(seq 1 "$POLL_ATTEMPTS"); do
 					YNS_SHELL_CHECK=warn bash "$SHELL_CHECK" "${STORE_URL%/}/" || true
 				fi
 			fi
+			# The platform moves `live` just after it reports the publish.
+			for _ in 1 2 3 4 5; do
+				git -C "$ROOT" fetch --quiet origin 2>/dev/null || true
+				[ "$(git -C "$ROOT" rev-parse --quiet --verify refs/remotes/origin/live)" = "$HEAD_SHA" ] && break
+				sleep 2
+			done
 			exit 0
 			;;
 		domain_pending)
